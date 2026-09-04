@@ -7,6 +7,12 @@
 data/*
 !data/.gitkeep
 
+# The batch database IS committed, so the results can be inspected without
+# running anything. It is synthetic. SQLite's sidecar files are not committed.
+!data/recovery.db
+data/*.db-wal
+data/*.db-shm
+
 # Python
 __pycache__/
 *.py[cod]

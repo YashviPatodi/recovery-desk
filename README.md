@@ -33,9 +33,13 @@ make that error impossible here.
 
 ```bash
 pip install -r requirements.txt
-python tasks.py demo     # generate -> run -> report -> validate. Offline, no API keys, ~60s
+python tasks.py demo     # generate -> run -> report -> validate. Offline, no API keys, ~80s
 python tasks.py serve    # dashboard on http://localhost:8000
 ```
+
+Full output from every run, including the head-to-head against the fixed T+3
+baseline and the validation table, is in **[RESULTS.md](RESULTS.md)** if you would
+rather read the numbers than run the code.
 
 `tasks.py` is the real task runner and works on Windows, macOS and Linux.
 `make <target>` delegates to it, so use whichever you prefer -- but `make`
