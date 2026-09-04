@@ -1,0 +1,16 @@
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.4
+joblib>=1.3
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-dotenv>=1.0
+razorpay>=1.4.2
+
+# Optional but recommended.
+#   scikit-uplift  -> real RCT datasets (Criteo, Hillstrom) for `make validate-criteo`,
+#                     and an independent Qini implementation the tests cross-check against.
+#   anthropic      -> LLM fallback for free-text failure reasons the rulebook misses.
+# Everything runs without both: `make demo` is offline and key-free.
+scikit-uplift>=0.5.1
+pytest>=8.0

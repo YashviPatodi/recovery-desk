@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recovery Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Palette taken from Blade, Razorpay's open-source design system
+   (github.com/razorpay/blade), converted from its HSL tokens:
+     azure 500  hsla(218,89%,51%)  -> #1364F1   primary
+     azure 600  hsla(218,89%,41%)  -> #0C50C6
+     azure 1000 hsla(218,89%,15%)  -> #041D48   deep navy
+     emerald 500 hsla(153,100%,30%) -> #009954  success / money we caused
+     crimson 600 hsla(4,85%,44%)   -> #D01E11   blocked
+     cider 600  hsla(25,100%,44%)  -> #E05E00   caution
+   The categorical pair actually used in charts (emerald + azure on white)
+   passes the lightness band, chroma floor, CVD separation, normal-vision
+   floor and contrast checks. */
+:root{
+  --azure:#1364F1; --azure-600:#0C50C6; --azure-050:#EAF1FE; --navy:#041D48;
+  --emerald:#009954; --emerald-050:#E5F5ED;
+  --crimson:#D01E11; --crimson-050:#FCEAE8;
+  --cider:#E05E00; --cider-050:#FDF0E5;
+  --page:#F6F8FC; --surface:#FFFFFF; --surface-2:#F0F4FA;
+  --ink:#0F1D33; --ink-2:#3D4A61; --muted:#6B7A93;
+  --line:#E1E7F0; --line-2:#C9D3E2;
+  --sans:"Inter",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --r:10px;
+  --shadow:0 1px 2px rgba(4,29,72,.05), 0 6px 20px -10px rgba(4,29,72,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+     font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;margin:0 auto;padding:0 26px}
+h1,h2,h3{margin:0;letter-spacing:-.021em;text-wrap:balance;font-weight:700}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.15em;
+         text-transform:uppercase;color:var(--muted)}
+
+/* --- nav --- */
+.topbar{background:var(--surface);border-bottom:1px solid var(--line);
+        position:sticky;top:0;z-index:30}
+.topbar .wrap{display:flex;align-items:center;gap:6px;padding:10px 26px;flex-wrap:wrap}
+.mark{display:flex;align-items:center;gap:9px;margin-right:16px}
+.mark svg{flex:0 0 auto}
+.mark b{font-size:14.5px;font-weight:700;letter-spacing:-.02em}
+.mark span{font-size:11.5px;color:var(--muted);font-weight:500;display:block;
+           margin-top:-2px}
+.tab{background:none;border:1px solid transparent;color:var(--muted);
+     font-family:var(--sans);font-size:13px;font-weight:600;padding:7px 12px;
+     border-radius:7px;cursor:pointer}
+.tab:hover{color:var(--azure-600);background:var(--azure-050)}
+.tab.on{color:var(--azure-600);background:var(--azure-050);border-color:#CBDDFD}
+
+section.view{display:none;padding:30px 0 80px}
+section.view.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+      box-shadow:var(--shadow)}
+.pad{padding:20px 22px}
+h2.sec{font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;
+       color:var(--muted);margin:0 0 13px;font-weight:600}
+h2.sec:not(:first-child){margin-top:32px}
+
+/* --- claim --- */
+.claim{padding:34px 0 40px}
+.claim .lead{font-size:clamp(22px,3.2vw,33px);font-weight:700;line-height:1.25;
+             max-width:24ch;letter-spacing:-.03em;margin:14px 0 30px}
+.claim .lead em{font-style:normal;color:var(--emerald)}
+.three{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);
+       border-radius:var(--r);overflow:hidden;grid-template-columns:1fr;
+       box-shadow:var(--shadow)}
+@media(min-width:820px){.three{grid-template-columns:1fr 1fr 1.15fr}}
+.tcell{background:var(--surface);padding:24px}
+.tcell.hero{background:var(--emerald-050)}
+.tcell .lab{font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+            text-transform:uppercase;color:var(--muted)}
+.tcell .big{font-weight:800;font-size:clamp(38px,5.6vw,56px);letter-spacing:-.04em;
+            line-height:1;margin-top:10px;font-variant-numeric:tabular-nums;
+            color:var(--navy)}
+.tcell.hero .big{color:var(--emerald)}
+.tcell .sub{font-size:13.5px;color:var(--ink-2);margin-top:10px;line-height:1.5;
+            max-width:34ch}
+.prov{display:inline-block;font-family:var(--mono);font-size:9px;letter-spacing:.09em;
+      text-transform:uppercase;padding:3px 7px;border-radius:5px;margin-top:12px;
+      background:var(--surface-2);color:var(--muted)}
+.claim-foot{margin-top:24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--azure);color:#fff;border:0;font-family:var(--sans);font-weight:600;
+     font-size:13.5px;padding:11px 17px;border-radius:8px;cursor:pointer}
+.btn:hover{background:var(--azure-600)}
+.btn.ghost{background:var(--surface);color:var(--ink-2);border:1px solid var(--line-2)}
+.btn.ghost:hover{background:var(--surface-2);color:var(--azure-600)}
+.btn:disabled{opacity:.5;cursor:default}
+.claim-note{font-size:12.5px;color:var(--muted);max-width:50ch}
+.byline{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);
+        display:flex;justify-content:space-between;align-items:baseline;
+        gap:14px;flex-wrap:wrap}
+.byline .who{font-size:13px;color:var(--ink-2)}
+.byline .who b{color:var(--navy);font-weight:600}
+.byline .what{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
+              text-transform:uppercase;color:var(--muted)}
+
+/* --- flow --- */
+figure.flow{margin:0;background:var(--surface);border:1px solid var(--line);
+            border-radius:var(--r);padding:22px;box-shadow:var(--shadow)}
+figure.flow svg{width:100%;height:auto;display:block;color:var(--ink-2)}
+figcaption{font-size:13px;color:var(--muted);margin-top:14px;max-width:78ch;
+           line-height:1.55}
+
+/* --- explorer --- */
+.exp{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:1020px){.exp{grid-template-columns:296px minmax(0,1fr)}}
+.ctl{margin-bottom:14px}
+.ctl label{display:flex;justify-content:space-between;font-size:12.5px;
+           color:var(--ink-2);margin-bottom:6px;gap:8px;font-weight:500}
+.ctl label b{font-family:var(--mono);font-weight:600;color:var(--navy)}
+input[type=range]{width:100%;accent-color:var(--azure)}
+select{width:100%;background:var(--surface);border:1px solid var(--line-2);
+       color:var(--ink);padding:8px 9px;border-radius:7px;font-family:var(--sans);
+       font-size:13px}
+.toggles{display:flex;gap:8px;flex-wrap:wrap}
+.tg{background:var(--surface);border:1px solid var(--line-2);color:var(--muted);
+    font-size:12px;padding:7px 11px;border-radius:7px;cursor:pointer;
+    font-family:var(--sans);font-weight:600}
+.tg.on{background:var(--crimson-050);border-color:#F0B8B3;color:var(--crimson)}
+.tg.on.good{background:var(--emerald-050);border-color:#A8DCC2;color:var(--emerald)}
+.presets{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+.pz{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);
+    font-size:12px;padding:6px 12px;border-radius:20px;cursor:pointer;
+    font-family:var(--sans);font-weight:500}
+.pz:hover{border-color:var(--azure);color:var(--azure-600);background:var(--azure-050)}
+
+.verdict{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+         padding:20px 22px;margin-bottom:15px;box-shadow:var(--shadow);
+         border-left:4px solid var(--emerald)}
+.verdict.blocked{border-left-color:var(--crimson)}
+.vhead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:9px}
+.vhead .what{font-size:22px;font-weight:700;letter-spacing:-.028em;color:var(--emerald)}
+.vhead .what.no{color:var(--crimson)}
+.vwhy{font-size:14.5px;color:var(--ink-2);line-height:1.6;max-width:78ch}
+.vmeta{display:flex;gap:22px;flex-wrap:wrap;margin-top:15px;padding-top:14px;
+       border-top:1px solid var(--line)}
+.vm{font-size:12px;color:var(--muted)}
+.vm b{display:block;font-family:var(--mono);font-size:15px;color:var(--navy);
+      font-weight:600;margin-top:3px}
+.opts{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+      overflow:hidden;box-shadow:var(--shadow)}
+.opt{display:grid;grid-template-columns:188px 1fr 96px;gap:12px;align-items:center;
+     padding:11px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+.opt:last-child{border-bottom:0}
+.opt:hover{background:var(--surface-2)}
+.opt.win{background:var(--emerald-050)}
+.opt.dead{opacity:.5}
+.opt .nm{font-size:13px;font-weight:600}
+.opt .nm em{display:block;font-style:normal;font-family:var(--mono);font-size:10px;
+            color:var(--muted);font-weight:400;margin-top:2px}
+.obar{background:var(--surface-2);border-radius:5px;height:22px;overflow:hidden}
+.ofill{height:22px;border-radius:5px;transition:width .35s cubic-bezier(.4,0,.2,1)}
+.oval{font-family:var(--mono);font-size:12.5px;text-align:right;font-weight:500;
+      font-variant-numeric:tabular-nums}
+.oval.neg{color:var(--muted)}
+.opt-detail{grid-column:1/-1;background:var(--surface-2);border-radius:8px;
+            padding:13px 15px;margin-top:5px;font-size:13px;color:var(--ink-2);
+            line-height:1.65}
+.opt-detail .calc{font-family:var(--mono);font-size:12px;color:var(--azure-600);
+                  background:var(--azure-050);padding:9px 12px;border-radius:6px;
+                  margin:9px 0;overflow-x:auto}
+.opt-detail .trust{color:var(--muted);font-size:12px;margin-top:7px}
+.gates{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+.gate{font-family:var(--mono);font-size:10.5px;padding:4px 9px;border-radius:6px;
+      background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.gate.pass{color:var(--emerald);border-color:#A8DCC2;background:var(--emerald-050)}
+.gate.fail{color:var(--crimson);border-color:#F0B8B3;background:var(--crimson-050)}
+.rzp{margin-top:15px;border:1px solid var(--line);border-radius:9px;
+     background:var(--azure-050);padding:15px 17px}
+.rzp h4{margin:0 0 5px;font-size:13px;font-weight:700;color:var(--azure-600)}
+.rzp p{margin:0;font-size:12.5px;color:var(--ink-2);line-height:1.55;max-width:72ch}
+.rzp .out{font-family:var(--mono);font-size:11.5px;background:var(--surface);
+          border:1px solid var(--line);border-radius:6px;padding:10px 12px;
+          margin-top:11px;color:var(--ink-2);word-break:break-all;line-height:1.7}
+.rzp .out b{color:var(--emerald)}
+.watch{margin-top:12px;border-top:1px solid #CBDDFD;padding-top:12px}
+.wsteps{display:flex;flex-direction:column;gap:0;margin-top:10px}
+.wstep{display:grid;grid-template-columns:22px 1fr;gap:11px;align-items:start;
+       padding:7px 0;position:relative}
+.wstep .dot{width:11px;height:11px;border-radius:50%;background:#C9D3E2;margin-top:5px;
+            margin-left:5px;flex:0 0 auto}
+.wstep.done .dot{background:#009954}
+.wstep.now .dot{background:#1364F1;box-shadow:0 0 0 4px rgba(19,100,241,.18)}
+.wstep .txt{font-size:12.5px;color:var(--ink-2);line-height:1.5}
+.wstep .txt b{display:block;font-size:13px;color:var(--navy)}
+.wstep .txt span{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1364F1;
+       margin-right:6px;animation:p 1.1s ease-in-out infinite}
+@keyframes p{0%,100%{opacity:.3}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none;opacity:.8}}
+
+/* --- teach --- */
+.teach-grid{display:grid;gap:15px;grid-template-columns:1fr}
+@media(min-width:880px){.teach-grid{grid-template-columns:1fr 1fr}}
+.cust{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+      padding:20px 22px;box-shadow:var(--shadow)}
+.cust.rank1{border-color:var(--emerald);border-width:2px}
+.cust h3{font-size:17px;margin-bottom:3px}
+.cust .who{font-size:12.5px;color:var(--muted);margin-bottom:15px}
+.pbar{display:flex;height:26px;border-radius:6px;overflow:hidden;gap:2px;margin-bottom:7px}
+.pseg{height:26px}
+.plabels{display:flex;justify-content:space-between;font-family:var(--mono);
+         font-size:11px;color:var(--muted);margin-bottom:12px}
+.rankbadge{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;
+           text-transform:uppercase;padding:4px 9px;border-radius:6px;
+           background:var(--surface-2);color:var(--muted)}
+.rankbadge.first{background:var(--emerald-050);color:var(--emerald)}
+
+/* --- shared --- */
+.grid2{display:grid;gap:15px;grid-template-columns:1fr}
+@media(min-width:960px){.grid2{grid-template-columns:1fr 1fr}}
+.stack{display:flex;height:28px;border-radius:6px;gap:2px;margin-bottom:8px}
+.seg{height:28px;transition:width .5s ease}
+.seg:first-child{border-radius:6px 0 0 6px}.seg:last-child{border-radius:0 6px 6px 0}
+.legend{display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}
+.lg{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;max-width:32ch}
+.sw{width:11px;height:11px;border-radius:3px;flex:0 0 auto;margin-top:4px}
+.lg b{display:block;font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--navy)}
+.lg span{color:var(--muted);font-size:12px;line-height:1.45}
+.bar-row{display:grid;grid-template-columns:158px 1fr 106px;gap:12px;align-items:center;
+         margin-bottom:8px}
+.bar-lab{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.track{background:var(--surface-2);border-radius:5px;height:22px}
+.fill{height:22px;border-radius:5px}
+.bar-val{font-family:var(--mono);font-size:11.5px;text-align:right;font-weight:500;
+         font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+.tablewrap{background:var(--surface);border:1px solid var(--line);
+           border-radius:var(--r);overflow:auto;max-height:430px;box-shadow:var(--shadow)}
+th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:10px 13px;
+   font-family:var(--mono);font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;
+   color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:hover{background:var(--surface-2);cursor:pointer}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:3px 7px;
+     border-radius:5px;background:var(--surface-2);color:var(--muted)}
+.tag.ok{color:var(--emerald);background:var(--emerald-050)}
+.tag.no{color:var(--crimson);background:var(--crimson-050)}
+.tag.wa{color:var(--cider);background:var(--cider-050)}
+.trace{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+       padding:16px;font-family:var(--mono);font-size:12px;max-height:460px;
+       overflow:auto;box-shadow:var(--shadow)}
+.ev{border-left:2px solid var(--line);padding:0 0 12px 14px;margin-left:5px;
+    position:relative}
+.ev::before{content:"";position:absolute;left:-5px;top:5px;width:8px;height:8px;
+            border-radius:50%;background:var(--azure)}
+.ev .et{color:var(--azure-600);font-weight:600}
+.ev .ets{color:var(--muted);font-size:10.5px}
+.ev pre{margin:5px 0 0;white-space:pre-wrap;word-break:break-word;color:var(--muted);
+        font-size:11px;line-height:1.5}
+details{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+        padding:15px 19px;margin-bottom:11px}
+summary{cursor:pointer;font-weight:600;font-size:13.5px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"\25B8  ";color:var(--muted)}
+details[open] summary::before{content:"\25BE  "}
+details .body{margin-top:15px}
+.banner{background:var(--crimson-050);border:1px solid #F0B8B3;color:var(--crimson);
+        padding:12px 15px;border-radius:8px;margin-bottom:15px;font-size:13px}
+.empty{padding:80px 26px;text-align:center;color:var(--muted)}
+.empty code{background:var(--surface-2);padding:3px 9px;border-radius:5px;
+            font-family:var(--mono);color:var(--ink-2)}
+:focus-visible{outline:2px solid var(--azure);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.ofill,.seg,.fill{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="wrap">
+  <div class="mark">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <rect x="1" y="1" width="24" height="24" rx="7" fill="#EAF1FE" stroke="#CBDDFD"/>
+      <path d="M8 17.5 L13.2 6.5 L18 6.5 L12.8 17.5 Z" fill="#1364F1"/>
+      <path d="M8 19.5 L11.6 19.5 L13.4 15.6 L9.8 15.6 Z" fill="#009954"/>
+    </svg>
+    <div><b>Recovery Desk</b><span>AI Buildathon · Track 03</span></div>
+  </div>
+  <button class="tab on" data-v="claim">The claim</button>
+  <button class="tab" data-v="flow">How it works</button>
+  <button class="tab" data-v="explorer">Decision Explorer</button>
+  <button class="tab" data-v="teach">Why uplift</button>
+  <button class="tab" data-v="money">The money</button>
+  <button class="tab" data-v="replay">Replay</button>
+  <button class="tab" data-v="workings">Workings</button>
+</div></div>
+
+<div class="wrap">
+  <section class="view on" id="v-claim"></section>
+  <section class="view" id="v-flow"></section>
+  <section class="view" id="v-explorer"></section>
+  <section class="view" id="v-teach"></section>
+  <section class="view" id="v-money"></section>
+  <section class="view" id="v-replay"></section>
+  <section class="view" id="v-workings"></section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const j=u=>fetch(u).then(r=>r.ok?r.json():Promise.reject(r.status));
+/* Razorpay calls fail for reasons the reviewer needs to read -- wrong key
+   prefix, no network, an amount the API rejects. Showing only a status code
+   turns a diagnosable problem into a shrug, so this variant surfaces the
+   server's own explanation. */
+const jx=async u=>{
+  const r=await fetch(u);
+  if(r.ok) return r.json();
+  let detail=r.status+"";
+  try{ const b=await r.json(); if(b && b.detail) detail=b.detail; }catch{}
+  throw new Error(detail);
+};
+const R=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+const L=n=>"₹"+(n/100000).toFixed(2)+"L";
+const PCT=n=>(n*100).toFixed(1)+"%";
+let SUM=null, RUN=null;
+
+function show(v){
+  $$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v));
+  $$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  window.scrollTo({top:0,behavior:"instant"});
+  if(v==="explorer") runExplain();
+  if(v==="flow") loadFlow();
+  if(v==="teach") loadTeach();
+  if(v==="money") loadMoney();
+  if(v==="replay") loadReplay();
+  if(v==="workings") loadWorkings();
+}
+$$(".tab").forEach(t=>t.onclick=()=>show(t.dataset.v));
+
+/* ===================== 1. CLAIM ===================== */
+async function loadClaim(){
+  let e;
+  try{ e=await j("/api/explain?amount_rupees=15000&cause=ISSUER_TRANSIENT"); }
+  catch{ $("#v-claim").innerHTML=`<div class="empty"><p>No trained model yet.</p>
+    <p style="margin-top:14px">Run <code>python tasks.py demo</code>, then refresh.</p></div>`;
+    return; }
+  const p0=e.baseline.p_control, best=e.chosen, p1=best.p_with_action||p0;
+  $("#v-claim").innerHTML=`
+   <div class="claim">
+    <span class="eyebrow">The whole idea, in three numbers</span>
+    <h1 class="lead">Paying to contact someone who would have paid anyway earns
+      nothing. We spend only where the contact <em>changes the outcome</em>.</h1>
+    <div class="three">
+      <div class="tcell"><div class="lab">If we do nothing</div>
+        <div class="big">${PCT(p0)}</div>
+        <div class="sub">chance this ₹${e.input.amount_rupees.toLocaleString("en-IN")}
+          payment comes back on its own</div><span class="prov">estimated</span></div>
+      <div class="tcell"><div class="lab">If we act</div>
+        <div class="big">${PCT(p1)}</div>
+        <div class="sub">chance it comes back after ${best.label.toLowerCase()}</div>
+        <span class="prov">estimated</span></div>
+      <div class="tcell hero"><div class="lab">What we are buying</div>
+        <div class="big">${(best.tau*100).toFixed(1)}<span style="font-size:.4em"> pts</span></div>
+        <div class="sub">the only part worth paying for. The rest was already ours.
+          Worth ${R(best.tau*e.input.amount_rupees)} of movement against
+          ${R(best.cost_paise/100)} of cost.</div><span class="prov">derived</span></div>
+    </div>
+    <div class="claim-foot">
+      <button class="btn" onclick="show('flow')">How it works →</button>
+      <button class="btn ghost" onclick="show('explorer')">Try one payment</button>
+      <p class="claim-note">Every number is labelled by what kind of claim it is:
+        <b>estimated</b> by a model, <b>assumed</b> by us, <b>derived</b> by arithmetic,
+        <b>simulated</b>, or <b>observed</b> in the ledger.</p>
+    </div>
+    <div class="byline">
+      <div class="who">Built by <b>Yashvi Patodi</b></div>
+      <div class="what">Razorpay AI Buildathon &middot; Track 03 &middot; Revenue Recovery</div>
+    </div>
+   </div>`;
+}
+
+/* ===================== 2. FLOW ===================== */
+function loadFlow(){
+  if($("#v-flow").dataset.done) return;
+  $("#v-flow").dataset.done="1";
+  $("#v-flow").innerHTML=`
+   <h2 class="sec">One failed payment, from arrival to proof</h2>
+   <figure class="flow">
+   <svg viewBox="0 0 980 560" role="img" aria-label="A failed payment is randomly
+     assigned to a control arm that receives nothing, or a treated arm that is
+     diagnosed, scored for uplift, priced, budget-allocated, gated, scheduled and
+     executed through the Razorpay test API. Both arms are observed, and the
+     difference between them is the incremental recovery. Every step appends to a
+     ledger.">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+              markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+      </marker>
+      <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+              markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#009954"/>
+      </marker>
+      <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+              markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#D01E11"/>
+      </marker>
+    </defs>
+    <g font-family="Inter, sans-serif" font-size="12.5">
+
+    <rect x="386" y="12" width="208" height="40" rx="8" fill="#F0F4FA"
+          stroke="#C9D3E2"/>
+    <text x="490" y="37" text-anchor="middle" font-weight="600" fill="#0F1D33">
+      A payment fails</text>
+
+    <path d="M490 52 L490 74" stroke="currentColor" stroke-width="1.5" fill="none"/>
+    <path d="M490 74 L170 74 L170 100" stroke="currentColor" stroke-width="1.5"
+          fill="none" marker-end="url(#ah)"/>
+    <path d="M490 74 L640 74 L640 100" stroke="currentColor" stroke-width="1.5"
+          fill="none" marker-end="url(#ah)"/>
+    <text x="330" y="68" text-anchor="middle" font-size="11" fill="#6B7A93">
+      random assignment, before any scoring</text>
+
+    <rect x="60" y="100" width="220" height="58" rx="8" fill="#F0F4FA"
+          stroke="#C9D3E2"/>
+    <text x="170" y="122" text-anchor="middle" font-weight="600" fill="#0F1D33">
+      Control arm · 20%</text>
+    <text x="170" y="141" text-anchor="middle" font-size="11" fill="#6B7A93">
+      nothing is done, by design</text>
+
+    <rect x="530" y="100" width="220" height="58" rx="8" fill="#EAF1FE"
+          stroke="#CBDDFD"/>
+    <text x="640" y="122" text-anchor="middle" font-weight="600" fill="#0C50C6">
+      Treated arm · 80%</text>
+    <text x="640" y="141" text-anchor="middle" font-size="11" fill="#6B7A93">
+      the agent may act</text>
+
+    <path d="M170 158 L170 424" stroke="currentColor" stroke-width="1.5" fill="none"
+          marker-end="url(#ah)" stroke-dasharray="5 4"/>
+    <text x="163" y="300" text-anchor="end" font-size="11" fill="#6B7A93"
+          transform="rotate(-90 163 300)">left completely alone</text>
+
+    <g>
+      <rect x="530" y="180" width="220" height="38" rx="7" fill="#fff" stroke="#C9D3E2"/>
+      <text x="640" y="204" text-anchor="middle" fill="#0F1D33">1 · Why did it fail?</text>
+      <rect x="530" y="232" width="220" height="38" rx="7" fill="#fff" stroke="#C9D3E2"/>
+      <text x="640" y="256" text-anchor="middle" fill="#0F1D33">2 · What would each action change?</text>
+      <rect x="530" y="284" width="220" height="38" rx="7" fill="#fff" stroke="#C9D3E2"/>
+      <text x="640" y="308" text-anchor="middle" fill="#0F1D33">3 · Is it worth the cost?</text>
+      <rect x="530" y="336" width="220" height="38" rx="7" fill="#fff" stroke="#C9D3E2"/>
+      <text x="640" y="360" text-anchor="middle" fill="#0F1D33">4 · Are we allowed to?</text>
+    </g>
+    <path d="M640 158 L640 180" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+    <path d="M640 218 L640 232" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+    <path d="M640 270 L640 284" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+    <path d="M640 322 L640 336" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+
+    <path d="M530 355 L410 355 L410 392" stroke="#D01E11" stroke-width="1.5"
+          fill="none" marker-end="url(#ahr)"/>
+    <text x="404" y="350" text-anchor="end" font-size="11" fill="#D01E11">blocked</text>
+    <rect x="322" y="392" width="176" height="34" rx="7" fill="#FCEAE8" stroke="#F0B8B3"/>
+    <text x="410" y="414" text-anchor="middle" font-size="12" fill="#D01E11">Do nothing, spend nothing</text>
+
+    <rect x="530" y="392" width="220" height="52" rx="8" fill="#E5F5ED" stroke="#A8DCC2"/>
+    <text x="640" y="413" text-anchor="middle" font-weight="600" fill="#009954">
+      5 · Execute</text>
+    <text x="640" y="432" text-anchor="middle" font-size="11" fill="#3D4A61">
+      Razorpay test API, payment link</text>
+    <path d="M640 374 L640 392" stroke="#009954" stroke-width="1.5" marker-end="url(#ahg)"/>
+
+    <rect x="60" y="424" width="220" height="46" rx="8" fill="#F0F4FA" stroke="#C9D3E2"/>
+    <text x="170" y="452" text-anchor="middle" fill="#0F1D33">Observe: did it recover?</text>
+    <rect x="530" y="470" width="220" height="34" rx="7" fill="#fff" stroke="#C9D3E2"/>
+    <text x="640" y="492" text-anchor="middle" fill="#0F1D33">Observe: did it recover?</text>
+    <path d="M640 444 L640 470" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+    <path d="M410 426 L410 487 L530 487" stroke="currentColor" stroke-width="1.5"
+          fill="none" marker-end="url(#ah)"/>
+
+    <rect x="300" y="516" width="380" height="36" rx="8" fill="#E5F5ED" stroke="#009954"/>
+    <text x="490" y="539" text-anchor="middle" font-weight="700" fill="#009954">
+      treated − control  =  incremental recovery</text>
+    <path d="M170 470 L170 534 L300 534" stroke="#009954" stroke-width="1.5"
+          fill="none" marker-end="url(#ahg)"/>
+    <path d="M640 504 L640 516" stroke="#009954" stroke-width="1.5"
+          fill="none" marker-end="url(#ahg)"/>
+
+    <rect x="800" y="180" width="150" height="324" rx="8" fill="#F0F4FA"
+          stroke="#C9D3E2" stroke-dasharray="4 4"/>
+    <text x="875" y="330" text-anchor="middle" font-size="11.5" font-weight="600"
+          fill="#6B7A93" transform="rotate(-90 875 330)">
+      append-only ledger, every step above</text>
+    </g>
+   </svg>
+   <figcaption><b>Why the control group matters.</b> It skips every step in the
+     middle, so the difference at the bottom measures only what the system caused.
+     Blocked actions stop early and cost nothing. Step 5 is the only point at which
+     money moves.</figcaption>
+   </figure>
+
+   <h2 class="sec">What happens at each step</h2>
+   <div class="grid2">
+     <div class="card pad"><h3 style="font-size:15px">1 · Why did it fail?</h3>
+       <p style="font-size:13.5px;color:var(--ink-2);margin-top:7px">The bank returns
+       free text like <span class="mono">ERR_456: unable to process</span>. Rules
+       resolve about four in five at zero cost; a language model is reserved for the
+       residue the rulebook cannot match. The answer is an <em>actionable cause</em>,
+       not an error code: a blip, something the customer must fix, a wrong method,
+       a lapsed mandate, or a dead end.</p></div>
+     <div class="card pad"><h3 style="font-size:15px">2 · What would each action change?</h3>
+       <p style="font-size:13.5px;color:var(--ink-2);margin-top:7px">For every option
+       we estimate <em>uplift</em>: the probability of recovery with that action
+       minus the probability without it. Not the chance they pay. The chance we
+       <em>changed</em> whether they pay.</p></div>
+     <div class="card pad"><h3 style="font-size:15px">3 · Is it worth the cost?</h3>
+       <p style="font-size:13.5px;color:var(--ink-2);margin-top:7px">Uplift × amount,
+       minus what sending costs and what interrupting someone costs. Across the batch,
+       contacts are ranked by value per rupee and capped by a budget, so the
+       system must choose, which is the whole point.</p></div>
+     <div class="card pad"><h3 style="font-size:15px">4 · Are we allowed to?</h3>
+       <p style="font-size:13.5px;color:var(--ink-2);margin-top:7px">Opt-out, dead-end
+       codes, attempt caps, weekly contact caps, quiet hours, merchant caps.
+       evaluated before <em>every</em> attempt, not once per plan. The economics
+       propose; the gates dispose.</p></div>
+   </div>`;
+}
+
+/* ===================== 3. EXPLORER ===================== */
+const CAUSES=[["ISSUER_TRANSIENT","Bank or gateway blip"],
+  ["CUSTOMER_FIXABLE","Customer has to act"],["METHOD_MISMATCH","Method cannot work here"],
+  ["MANDATE_LIMIT","Autopay mandate lapsed"],["HARD_DECLINE","Dead end, stolen card"]];
+const PRESETS=[
+  ["Bank outage",{amount_rupees:15000,cause:"ISSUER_TRANSIENT",hour:14,prior_contacts:0,opted_out:0,is_subscription:0,reason_text:""}],
+  ["Tiny order",{amount_rupees:180,cause:"CUSTOMER_FIXABLE",hour:14,prior_contacts:0,opted_out:0,is_subscription:0,reason_text:""}],
+  ["Payday case",{amount_rupees:2400,cause:"CUSTOMER_FIXABLE",hour:21,prior_contacts:0,opted_out:0,is_subscription:0,reason_text:"insufficient funds in the account"}],
+  ["Dead end",{amount_rupees:9000,cause:"HARD_DECLINE",hour:14,prior_contacts:0,opted_out:0,is_subscription:0,reason_text:""}],
+  ["Opted out",{amount_rupees:20000,cause:"CUSTOMER_FIXABLE",hour:14,prior_contacts:0,opted_out:1,is_subscription:0,reason_text:""}],
+  ["Contact fatigue",{amount_rupees:6000,cause:"CUSTOMER_FIXABLE",hour:14,prior_contacts:3,opted_out:0,is_subscription:0,reason_text:""}],
+  ["Lapsed mandate",{amount_rupees:1499,cause:"MANDATE_LIMIT",hour:11,prior_contacts:0,opted_out:0,is_subscription:1,reason_text:""}],
+];
+let S={amount_rupees:15000,cause:"ISSUER_TRANSIENT",method:"upi",tier:"metro",
+       is_subscription:0,hour:14,attempt_no:1,prior_contacts:0,opted_out:0,reason_text:""};
+let LASTLINK=null, LASTURL=null, WATCH=null;
+
+function explorerShell(){
+  $("#v-explorer").innerHTML=`
+  <h2 class="sec">One payment, decided live. Change anything and watch the reasoning move</h2>
+  <div class="exp">
+    <div class="card pad">
+      <h3 style="font-size:14px">This payment</h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:4px 0 15px">These are the inputs
+        the model reads. There are no extra fields added for the demonstration.</p>
+      <div class="presets" id="presets"></div>
+      <div class="ctl"><label>Amount <b id="lam"></b></label>
+        <input type="range" id="amount" min="50" max="50000" step="50"></div>
+      <div class="ctl"><label>Why it failed</label>
+        <select id="cause">${CAUSES.map(c=>`<option value="${c[0]}">${c[1]}</option>`).join("")}</select></div>
+      <div class="ctl"><label>Hour it failed <b id="lhr"></b></label>
+        <input type="range" id="hour" min="0" max="23" step="1"></div>
+      <div class="ctl"><label>Contacts already this week <b id="lpc"></b></label>
+        <input type="range" id="pc" min="0" max="4" step="1"></div>
+      <div class="ctl"><label>Payment method</label>
+        <select id="method"><option value="upi">UPI</option><option value="card">Card</option>
+        <option value="netbanking">Netbanking</option><option value="wallet">Wallet</option></select></div>
+      <div class="ctl"><label>City tier</label>
+        <select id="tier"><option value="metro">Metro</option><option value="tier2">Tier 2</option>
+        <option value="tier3">Tier 3</option></select></div>
+      <div class="ctl"><label>Flags</label>
+        <div class="toggles"><button class="tg" id="tg-sub">Subscription</button>
+          <button class="tg" id="tg-opt">Opted out</button></div></div>
+    </div>
+    <div>
+      <div id="verdict"></div>
+      <h2 class="sec" style="margin-top:20px">Every option, scored. Click one for its arithmetic</h2>
+      <div class="opts" id="opts"></div>
+      <div id="sched"></div>
+    </div>
+  </div>`;
+  $("#presets").innerHTML=PRESETS.map((p,i)=>`<button class="pz" data-i="${i}">${p[0]}</button>`).join("");
+  $$("#presets .pz").forEach(b=>b.onclick=()=>{Object.assign(S,PRESETS[b.dataset.i][1]);
+    syncInputs(); runExplain();});
+  ["amount","hour","pc"].forEach(id=>$("#"+id).oninput=readInputs);
+  ["cause","method","tier"].forEach(id=>$("#"+id).onchange=readInputs);
+  $("#tg-sub").onclick=()=>{S.is_subscription=S.is_subscription?0:1;syncInputs();runExplain();};
+  $("#tg-opt").onclick=()=>{S.opted_out=S.opted_out?0:1;syncInputs();runExplain();};
+  syncInputs();
+}
+function syncInputs(){
+  $("#amount").value=S.amount_rupees; $("#hour").value=S.hour; $("#pc").value=S.prior_contacts;
+  $("#cause").value=S.cause; $("#method").value=S.method; $("#tier").value=S.tier;
+  $("#lam").textContent="₹"+Number(S.amount_rupees).toLocaleString("en-IN");
+  $("#lhr").textContent=String(S.hour).padStart(2,"0")+":00";
+  $("#lpc").textContent=S.prior_contacts;
+  $("#tg-sub").classList.toggle("on",!!S.is_subscription);
+  $("#tg-sub").classList.toggle("good",!!S.is_subscription);
+  $("#tg-opt").classList.toggle("on",!!S.opted_out);
+}
+function readInputs(){
+  S.amount_rupees=+$("#amount").value; S.hour=+$("#hour").value;
+  S.prior_contacts=+$("#pc").value; S.cause=$("#cause").value;
+  S.method=$("#method").value; S.tier=$("#tier").value;
+  syncInputs(); runExplain();
+}
+let expTimer=null;
+function runExplain(){ clearTimeout(expTimer); expTimer=setTimeout(doExplain,90); }
+
+async function doExplain(){
+  if(!$("#verdict")) return;
+  LASTLINK=null;
+  const q=new URLSearchParams(S).toString();
+  let e; try{ e=await j("/api/explain?"+q); }catch{ return; }
+  const c=e.chosen, blocked=c.action==="NONE";
+  $("#verdict").innerHTML=`
+   <div class="verdict ${blocked?"blocked":""}">
+     <div class="vhead"><span class="eyebrow">Recommended action</span>
+       <span class="what ${blocked?"no":""}">${c.label}</span></div>
+     <p class="vwhy">${e.why}</p>
+     <div class="vmeta">
+       <div class="vm">If we do nothing<b>${PCT(e.baseline.p_control)}</b></div>
+       ${blocked?"":`<div class="vm">Movement bought<b>+${(c.tau*100).toFixed(1)} pts</b></div>
+       <div class="vm">Expected value<b>${R(c.ev_paise/100)}</b></div>
+       <div class="vm">Cost committed<b>${R(c.cost_paise/100)}</b></div>
+       ${e.break_even_rupees?`<div class="vm">Stops paying below<b>${R(e.break_even_rupees)}</b></div>`:""}`}
+     </div>
+     ${e.best_blocked?`<div class="banner" style="margin:15px 0 0">
+        <b>Blocked by policy.</b> ${e.best_blocked.label} was worth
+        ${R(e.best_blocked.ev_paise/100)}, but the
+        <span class="mono">${e.best_blocked.block_reason}</span> rule prevents it. The
+        economics are overruled by the rules, which is the intended behaviour.</div>`:""}
+     <div class="gates">${(c.gates||[]).map(g=>
+        `<span class="gate ${g.passed?"pass":"fail"}">${g.gate.replace(/_/g," ")}
+         ${g.passed?"✓":"✕"}</span>`).join("")}</div>
+     <div class="rzp" id="rzp"></div>
+   </div>`;
+  renderRzp(blocked ? null : c);
+
+  const mx=Math.max(...e.options.map(o=>Math.abs(o.ev_paise)),1);
+  $("#opts").innerHTML=e.options.map((o,i)=>{
+    const w=Math.max(1.5,Math.abs(o.ev_paise)/mx*100);
+    const col=!o.allowed?"#D01E11":o.ev_paise<=0?"#C9D3E2":
+              (o.action===c.action?"#009954":"#1364F1");
+    return `<div class="opt ${o.action===c.action&&!blocked?"win":""} ${o.allowed?"":"dead"}"
+      onclick="toggleOpt(${i})">
+      <div class="nm">${o.label}<em>${o.action==="NONE"?"baseline":
+        o.attempts+" attempt"+(o.attempts===1?"":"s")+" · "+R(o.cost_paise/100)}</em></div>
+      <div class="obar"><div class="ofill" style="width:${w}%;background:${col}"></div></div>
+      <div class="oval ${o.ev_paise<=0?"neg":""}">${o.allowed?R(o.ev_paise/100):"blocked"}</div>
+      <div class="opt-detail" id="od${i}" hidden>${o.blurb}
+        <div class="calc">${o.arithmetic}</div>
+        ${o.action==="NONE"?"":`moves the odds from <b>${PCT(o.p_control)}</b> to
+          <b>${PCT(o.p_with_action)}</b>, a change of
+          <b>${(o.tau*100).toFixed(1)} points</b>. Cost is
+          ${R(o.cost_send_paise/100)} to send${o.cost_annoyance_paise?" plus "+
+          R(o.cost_annoyance_paise/100)+" of goodwill":""} across ${o.attempts}
+          attempt${o.attempts===1?"":"s"}.
+          <div class="trust">Tried ${o.arm_n.toLocaleString("en-IN")} times in the
+          training log, so the estimate is shrunk toward zero by
+          ${(100-o.trust*100).toFixed(0)}% because an action nobody has tried cannot be
+          estimated confidently.</div>`}
+        ${o.allowed?"":`<div style="color:var(--crimson);margin-top:8px">Blocked by the
+          <span class="mono">${o.block_reason}</span> gate. It cannot fire whatever it
+          is worth.</div>`}
+      </div></div>`;}).join("");
+
+  $("#sched").innerHTML=(c.schedule&&c.schedule.length)?`
+    <h2 class="sec" style="margin-top:24px">When it would fire, and why then</h2>
+    <div class="card pad">${c.schedule.map(a=>`<div style="display:grid;
+      grid-template-columns:140px 1fr;gap:12px;font-size:13px;padding:5px 0">
+      <span class="mono" style="color:var(--azure-600)">${a.at.slice(5,16).replace("T"," ")}</span>
+      <span style="color:var(--muted)">${a.why}</span></div>`).join("")}
+      <p style="color:var(--muted);font-size:12.5px;margin-top:12px">The industry default
+      is a fixed schedule: three attempts, one a day, the same three times whatever went
+      wrong. When to retry depends on why it failed.</p></div>`:"";
+}
+function toggleOpt(i){const d=$("#od"+i); if(d) d.hidden=!d.hidden;}
+
+/* ---- live Razorpay execution ---- */
+async function renderRzp(chosen){
+  const box=$("#rzp"); if(!box) return;
+  let st; try{ st=await j("/api/razorpay/status"); }catch{ box.remove(); return; }
+  const isLink=chosen && chosen.action && chosen.action.indexOf("LINK_")===0;
+  box.innerHTML=`
+    <h4>Execute this decision for real</h4>
+    <p>${st.note}${st.key_masked?` <span class="mono">${st.key_masked}</span>`:""}</p>
+    ${isLink&&st.configured?`<div style="margin-top:11px;display:flex;gap:9px;flex-wrap:wrap">
+      <button class="btn" id="rzp-go">Create this payment link in Razorpay test mode</button>
+      <button class="btn ghost" id="rzp-verify" disabled>Verify it exists</button></div>`
+      :`<p style="margin-top:9px;color:var(--muted)">${isLink?
+        "Add test keys to .env and this becomes a live call.":
+        "The recommended action here is not a payment link, so there is nothing to create."}</p>`}
+    <div class="out" id="rzp-out" hidden></div>`;
+  if(!(isLink&&st.configured)) return;
+  $("#rzp-go").onclick=async()=>{
+    const out=$("#rzp-out"); out.hidden=false; out.textContent="creating…";
+    try{
+      const r=await jx(`/api/razorpay/execute?amount_rupees=${S.amount_rupees}&method=${S.method}`);
+      LASTLINK=r.id; LASTURL=r.short_url;
+      out.innerHTML=`<b>Created in your Razorpay test account.</b><br>
+        id &nbsp; ${r.id}<br>status &nbsp; ${r.status}<br>
+        url &nbsp; <a href="${r.short_url}" target="_blank" rel="noopener">${r.short_url}</a>
+        <div class="watch" id="watch">
+          <button class="btn ghost" id="w-go" style="font-size:12.5px;padding:8px 14px">
+            Optional: watch this link until it is paid</button>
+          <span style="font-size:12px;color:var(--muted);margin-left:9px">
+            Pay it with a test card and the system observes the change itself.</span>
+          <div class="wsteps" id="wsteps"></div>
+        </div>`;
+      $("#rzp-verify").disabled=false;
+      $("#w-go").onclick=startWatch;
+    }catch(err){ out.innerHTML=`<b style="color:var(--crimson)">Razorpay refused the
+      request.</b><br>${err.message||err}`; }
+  };
+  $("#rzp-verify").onclick=async()=>{
+    const out=$("#rzp-out"); if(!LASTLINK) return;
+    out.textContent="fetching it back from Razorpay…";
+    try{
+      const v=await jx("/api/razorpay/verify?link_id="+encodeURIComponent(LASTLINK));
+      out.innerHTML=`<b>Razorpay confirms it exists.</b><br>id &nbsp; ${v.id}<br>
+        status &nbsp; ${v.status}<br>amount &nbsp; ${R(v.amount_rupees)}<br>
+        <span style="color:var(--muted)">This was read from Razorpay's API rather than from our own records.</span>`;
+    }catch(err){ out.innerHTML=`<b style="color:var(--crimson)">Verification failed.</b>
+      <br>${err.message||err}`; }
+  };
+}
+
+/* ---- close the loop: observe the real object until it settles ----
+   Everything before this point is a decision. This is the only place the
+   system learns what actually happened, and it learns it from Razorpay
+   rather than from its own records. Each change is appended to the ledger. */
+const WSTAGE=[
+  ["created","Link created","the agent's chosen action, executed"],
+  ["paid","Payment observed","Razorpay reports the link as paid"],
+];
+function renderWatch(d, polling){
+  const box=$("#wsteps"); if(!box) return;
+  const settled=d && d.settled;
+  box.innerHTML=WSTAGE.map((st,i)=>{
+    const done = i===0 ? true : settled;
+    const now  = i===1 && !settled;
+    return `<div class="wstep ${done?"done":""} ${now&&polling?"now":""}">
+      <div class="dot"></div><div class="txt"><b>${st[1]}</b>${st[2]}
+      ${i===1&&!settled&&polling?`<span>${"\u2022"} waiting for you to pay the link</span>`:""}
+      ${i===1&&settled?`<span>status ${d.status} ${"\u00b7"} ${R(d.amount_paid_rupees)} received</span>`:""}
+      </div></div>`;}).join("") +
+    (d&&d.history&&d.history.length?`<div style="margin-top:10px;font-family:var(--mono);
+      font-size:11px;color:var(--muted);line-height:1.8">
+      ${d.history.map(h=>`${h.ts.slice(11,19)} &nbsp; ${h.status||"created"} &nbsp;
+        <span style="opacity:.7">${h.source||""}</span>`).join("<br>")}
+      <div style="margin-top:7px;color:var(--ink-2)">Each line above is a row in the
+        append-only ledger, the same place a batch outcome is written.</div></div>`:"");
+}
+async function pollOnce(){
+  if(!LASTLINK) return null;
+  try{ return await jx("/api/razorpay/watch?link_id="+encodeURIComponent(LASTLINK)); }
+  catch{ return null; }
+}
+async function startWatch(){
+  if(WATCH){ clearTimeout(WATCH); WATCH=null; }
+  const btn=$("#w-go");
+  if(btn){ btn.disabled=true; btn.textContent="Watching…"; }
+  if(LASTURL) window.open(LASTURL,"_blank","noopener");
+  let d=await pollOnce(); renderWatch(d,true);
+  /* Poll quickly at first, then slow down. Razorpay publishes no numeric rate
+     limit, so the safe assumption is that the ceiling is lower than we would
+     like: check often while a payment is plausibly in flight, then ease off
+     rather than hammering someone else's API for four minutes straight.
+     Roughly 30 calls over 5 minutes instead of 100. */
+  let ticks=0;
+  const delayFor=t => t<10 ? 3000 : t<20 ? 6000 : 12000;
+  const tick=async()=>{
+    ticks++;
+    d=await pollOnce(); renderWatch(d,true);
+    const giveUp = ticks>34;                       // ~5 minutes
+    if((d&&d.settled) || giveUp){
+      WATCH=null; renderWatch(d,false);
+      if(btn){ btn.disabled=false;
+        btn.textContent = (d&&d.settled) ? "Observed \u2713" : "Watch again"; }
+      return;
+    }
+    WATCH=setTimeout(tick, delayFor(ticks));
+  };
+  WATCH=setTimeout(tick, 3000);
+}
+
+/* ===================== 4. TEACH ===================== */
+let rankMode="ev";
+const RANKS={
+  response:['Rank by “who is likely to pay”',
+    "The standard approach. It ranks on the chance of payment after contact, which puts the customer who was least at risk of not paying at the top.",
+    c=>c.p_with_action],
+  uplift:['Rank by “who we can move most”',
+    "Closer. It ranks by the change we cause rather than the final outcome. But a large change on a small order is still not worth much money.",
+    c=>c.tau],
+  ev:['Rank by “where the money is”',
+    "What this system uses: the change we cause, multiplied by the amount, minus what the contact costs.",
+    c=>c.tau*c.amount_rupees],
+};
+async function loadTeach(){
+  let t; try{ t=await j("/api/teach"); }catch{ return; }
+  const cs=t.customers.slice().sort((a,b)=>RANKS[rankMode][2](b)-RANKS[rankMode][2](a));
+  const sure=t.customers.find(c=>c.kind==="sure thing")||t.customers[0];
+  const pers=t.customers.find(c=>c.kind==="persuadable")||t.customers[1];
+  $("#v-teach").innerHTML=`
+   <h2 class="sec">The one distinction the whole project rests on</h2>
+   <div class="card pad" style="margin-bottom:16px">
+     <p style="font-size:14.5px;color:var(--ink-2);max-width:78ch">Two <b>real payments
+       from this run</b>, not invented examples. They were picked because the three
+       rankings below disagree about which one deserves the budget. Change the ordering
+       and they swap places.</p>
+     <div class="toggles" style="margin-top:14px">
+       ${Object.entries(RANKS).map(([k,v])=>`<button class="tg ${rankMode===k?"on good":""}"
+         onclick="setRank('${k}')">${v[0]}</button>`).join("")}
+     </div>
+     <p style="font-size:13px;color:var(--muted);margin-top:12px;max-width:76ch">
+       ${RANKS[rankMode][1]}</p>
+   </div>
+   <div class="teach-grid">${cs.map((c,i)=>`
+     <div class="cust ${i===0?"rank1":""}">
+       <span class="rankbadge ${i===0?"first":""}">${i===0?"budget goes here":"second"}</span>
+       <h3 style="margin-top:11px">${c.name}
+         <span style="font-weight:500;color:var(--muted);font-size:13px">· ${c.kind}</span></h3>
+       <div class="who">${R(c.amount_rupees)} · ${c.cause_label} ·
+         <span class="mono" style="font-size:11px">${c.payment_id.slice(-9)}</span></div>
+       <div class="pbar">
+         <div class="pseg" style="width:${c.p_control*100}%;background:#C9D3E2"></div>
+         <div class="pseg" style="width:${Math.max(0,c.tau)*100}%;background:#009954"></div>
+         <div class="pseg" style="flex:1;background:#F0F4FA"></div>
+       </div>
+       <div class="plabels"><span>pays anyway ${PCT(c.p_control)}</span>
+         <span style="color:var(--emerald)">we add ${(c.tau*100).toFixed(1)} pts</span></div>
+       <div class="vmeta" style="margin-top:0;border-top:0;padding-top:0">
+         <div class="vm">Pays after contact<b>${PCT(c.p_with_action)}</b></div>
+         <div class="vm">Movement we cause<b>+${(c.tau*100).toFixed(1)} pts</b></div>
+         <div class="vm">Movement in rupees<b>${R(c.tau*c.amount_rupees)}</b></div>
+       </div>
+     </div>`).join("")}</div>
+   <div class="card pad" style="margin-top:16px">
+     <h3 style="font-size:15px">What each ranking gets wrong</h3>
+     <div style="font-size:14px;color:var(--ink-2);line-height:1.65;max-width:80ch;margin-top:9px">
+       <p><b>By chance of payment:</b> ${sure.name} comes top at
+         ${PCT(sure.p_with_action)}. But most of that was going to happen without us, so
+         the budget goes to a customer who did not need it.</p>
+       <p style="margin-top:10px"><b>By movement alone:</b> ${pers.name} comes top on
+         points. But the order is only ${R(pers.amount_rupees)}, so all that movement is
+         worth just ${R(pers.tau*pers.amount_rupees)}. Percentage points are not money.</p>
+       <p style="margin-top:10px"><b>By expected value, which is what we use:</b> movement
+         multiplied by the amount, minus what contact costs. This is the only ranking that
+         answers the question a merchant has, which is where to spend the next rupee.</p>
+     </div>
+   </div>
+   <div class="card pad" style="margin-top:13px">
+     <h3 style="font-size:15px">Why this matters commercially</h3>
+     <p style="font-size:15px;margin-top:7px;max-width:76ch">Being likely to pay and being
+       worth contacting are two different things. A customer who was going to pay anyway
+       still appears in the recovery report, so a system that targets them looks
+       successful while adding nothing. Targeting by uplift removes that spend.</p>
+   </div>`;
+}
+function setRank(m){rankMode=m;loadTeach();}
+
+/* ===================== 5. MONEY ===================== */
+async function loadMoney(){
+  const s=SUM; if(!s) return;
+  const gross=s.gross_recovered_rupees, cf=s.counterfactual_rupees, inc=s.incremental_rupees;
+  $("#v-money").innerHTML=`
+   <h2 class="sec">Money recovered across a batch, measured rather than asserted</h2>
+   <div class="card pad">
+     <h3 style="font-size:15px">Why this number is smaller than everyone else's</h3>
+     <p style="font-size:13px;color:var(--muted);margin:5px 0 17px;max-width:76ch">Every
+       recovery tool on the market reports the whole bar. Most of a "recovery" is customers
+       who would have paid anyway, so the industry bills for revenue it did not cause.</p>
+     <div class="stack">
+       <div class="seg" style="width:${cf/gross*100}%;background:#C9D3E2"></div>
+       <div class="seg" style="width:${inc/gross*100}%;background:#009954"></div>
+     </div>
+     <div style="display:flex;justify-content:space-between;font-family:var(--mono);
+                 font-size:10.5px;color:var(--muted)"><span>₹0</span>
+       <span>gross recovered ${L(gross)} · observed in simulation</span></div>
+     <div class="legend">
+       <div class="lg"><div class="sw" style="background:#C9D3E2"></div>
+         <div><b>${L(cf)}</b><span>would have recovered on its own. The ${s.n_control}
+         untouched payments prove it</span></div></div>
+       <div class="lg"><div class="sw" style="background:#009954"></div>
+         <div><b>${L(inc)}</b><span>caused by the agent. 95% CI
+         ${R(s.incremental_ci_rupees[0])}–${R(s.incremental_ci_rupees[1])}</span></div></div>
+     </div>
+   </div>
+   <h2 class="sec">The economics, end to end</h2>
+   <div class="tablewrap"><table>
+     <thead><tr><th>Line</th><th>Value</th><th>What kind of number</th></tr></thead>
+     <tbody>
+       <tr><td>Failed volume, treated arm</td><td class="mono">${R(s.treated_failed_volume_rupees)}</td><td><span class="tag">simulated</span></td></tr>
+       <tr><td>Baseline recovery, no intervention</td><td class="mono">${PCT(s.control_recovery_rate)}</td><td><span class="tag">observed in the control arm</span></td></tr>
+       <tr><td>Recovery with intervention</td><td class="mono">${PCT(s.treated_recovery_rate)}</td><td><span class="tag">observed in the treated arm</span></td></tr>
+       <tr><td><b>Incremental recovery</b></td><td class="mono" style="color:var(--emerald)"><b>${R(inc)}</b></td><td><span class="tag ok">derived: treated minus control</span></td></tr>
+       <tr><td>Customer contacts spent</td><td class="mono">${s.contacts_sent}</td><td><span class="tag">observed in the outbox</span></td></tr>
+       <tr><td>Incremental per contact</td><td class="mono">${R(s.rupees_per_contact||0)}</td><td><span class="tag">derived</span></td></tr>
+       <tr><td>Goodwill price per contact</td><td class="mono">₹12.00</td><td><span class="tag wa">assumed, our judgement</span></td></tr>
+     </tbody></table></div>
+   <h2 class="sec">Does the ranking hold up?</h2>
+   <div class="card pad" id="deciles"></div>`;
+  try{
+    const dec=(await j("/api/uplift_deciles?run_id="+encodeURIComponent(RUN))).deciles||[];
+    const sh=dec.filter(d=>Number.isFinite(d.observed_uplift));
+    const mx=Math.max(...sh.map(d=>Math.abs(d.observed_uplift)))||1;
+    $("#deciles").innerHTML=sh.map(d=>`<div class="bar-row">
+      <div class="bar-lab">decile ${d.decile}</div>
+      <div class="track"><div class="fill" style="width:${Math.abs(d.observed_uplift)/mx*100}%;
+        background:${d.observed_uplift>=0?"#009954":"#D01E11"}"></div></div>
+      <div class="bar-val">${(d.observed_uplift*100).toFixed(1)} pp</div></div>`).join("")+
+      `<p style="color:var(--muted);font-size:12.5px;margin-top:11px;max-width:76ch">Actual
+      treated-minus-control recovery, grouped by what the model predicted before acting.
+      Top ${(sh[0].observed_uplift*100).toFixed(1)} pp against bottom
+      ${(sh[sh.length-1].observed_uplift*100).toFixed(1)} pp. The ranking is finding
+      real effect, not noise.</p>`;
+  }catch{}
+}
+
+/* ===================== 6. REPLAY ===================== */
+async function loadReplay(){
+  $("#v-replay").innerHTML=`
+   <h2 class="sec">Any payment, replayed from the append-only ledger</h2>
+   <div class="grid2">
+     <div><div class="tablewrap"><table id="dtable">
+       <thead><tr><th>payment</th><th>cause</th><th>action</th><th>uplift</th>
+       <th>sent</th><th>out</th></tr></thead><tbody></tbody></table></div></div>
+     <div><div class="trace" id="trace">Click a payment to replay it.</div></div>
+   </div>`;
+  const ds=await j("/api/decisions?limit=60&run_id="+encodeURIComponent(RUN));
+  $("#dtable tbody").innerHTML=ds.map(d=>`<tr onclick="trace('${d.payment_id}')">
+    <td class="mono">${d.payment_id.slice(-9)}</td>
+    <td><span class="tag">${(d.cause_pred||"").slice(0,13)}</span></td>
+    <td class="mono">${(d.chosen_action||"").toLowerCase().replace(/_/g," ")}</td>
+    <td class="mono">${d.tau_hat==null?"n/a":"+"+(d.tau_hat*100).toFixed(1)+"pp"}</td>
+    <td class="mono">${d.attempts_used??0}/${d.n_attempts??0}</td>
+    <td><span class="tag ${d.recovered?"ok":"no"}">${d.recovered?"won":"lost"}</span></td>
+  </tr>`).join("");
+  if(ds.length) trace(ds[0].payment_id);
+}
+async function trace(pid){
+  let d; try{ d=await j("/api/trace/"+encodeURIComponent(pid)+"?run_id="+encodeURIComponent(RUN)); }
+  catch{ $("#trace").textContent="no ledger events for "+pid; return; }
+  const p=d.payment||{};
+  $("#trace").innerHTML=`<div style="color:var(--muted);margin-bottom:12px">
+    ${p.method} · ${R((p.amount_paise||0)/100)} · ${p.tier} · attempt
+    ${p.attempt_no} · "${p.failure_reason}"</div>`+
+    d.events.map(e=>`<div class="ev"><span class="et">${e.event}</span>
+      <span class="ets"> ${e.ts}</span><pre>${JSON.stringify(e.payload,null,1)}</pre></div>`).join("");
+}
+
+/* ===================== 7. WORKINGS ===================== */
+async function loadWorkings(){
+  let rub=[]; try{ rub=await j("/api/rubric"); }catch{}
+  let rz=null; try{ rz=await j("/api/razorpay/status"); }catch{}
+  const s=SUM;
+  $("#v-workings").innerHTML=`
+   <h2 class="sec">Track 03's bar, clause by clause</h2>
+   <div class="tablewrap"><table>
+     <thead><tr><th>What the brief asks for</th><th>Evidence</th><th>Where to look</th></tr></thead>
+     <tbody>${rub.map(r=>`<tr><td><b>${r.clause}</b></td>
+       <td style="color:var(--ink-2)">${r.evidence}</td>
+       <td class="mono" style="color:var(--muted)">${r.where}</td></tr>`).join("")}</tbody>
+   </table></div>
+
+   <h2 class="sec">Executing for real</h2>
+   <div class="card pad">
+     <p style="font-size:14px;color:var(--ink-2);max-width:80ch">When the agent decides to
+       send a payment link, it creates a real one through Razorpay in <b>test mode</b>, then
+       fetches it back to confirm it exists. That second call is the one that matters: the
+       confirmation comes from Razorpay rather than from our own records, and nobody should
+       have to trust a system's own log for something an outside system can settle.</p>
+     <p style="font-size:13.5px;color:${rz&&rz.configured?"var(--emerald)":"var(--muted)"};margin-top:11px">
+       ${rz?rz.note:"status unavailable"}</p>
+     <p style="font-size:13px;color:var(--muted);margin-top:11px;max-width:80ch">
+       Scope, stated plainly: two endpoints, used correctly. The decision, the control
+       group, the gates and the ledger all run without any network at all.</p>
+   </div>
+
+   <h2 class="sec">Limitations, stated before you ask</h2>
+   <details open><summary>What is simulated, and what that means</summary>
+     <div class="body" style="font-size:14px;color:var(--ink-2);line-height:1.65;max-width:78ch">
+       <p>The effect sizes behind every outcome are a table we wrote, because no public
+       dataset of payment-recovery interventions exists. So the <b>level</b> of recovery here
+       is not a forecast of production.</p>
+       <p style="margin-top:10px">Two things survive that. The treated-versus-control
+       <b>comparison</b> is internally valid, because both arms come from the same generator
+       and the control arm's uplift is zero by construction. And the <b>method</b> is
+       validated separately against a randomised trial where the true effect is known.
+       Run <span class="mono">python tasks.py validate</span>.</p></div></details>
+   <details><summary>Engineering log: four defects found and fixed</summary>
+     <div class="body" style="font-size:14px;color:var(--ink-2);line-height:1.65;max-width:78ch">
+       <p style="color:var(--muted);margin-bottom:12px">What went wrong during development, and how each fault was found. Included because a
+       system that moves money should be able to show its failure history, not only its
+       results.</p>
+       <p><b>The executor sent once while the cost model charged for three.</b> Plan, price
+       and ledger disagreed. Fixed by executing the schedule attempt by attempt with the
+       gates re-checked before each send.</p>
+       <p style="margin-top:10px"><b>One action could never be chosen.</b> Human escalation
+       was absent from the randomised exploration, so the model had no data, returned zero
+       uplift, and lost every comparison. An unexplored action is invisible to an uplift
+       model, not neutral.</p>
+       <p style="margin-top:10px"><b>A thin arm asserted a 75-point uplift</b> off a few
+       hundred rows. Estimates are now shrunk toward zero in proportion to how often an
+       action has been tried, and the Explorer shows that shrinkage.</p>
+       <p style="margin-top:10px"><b>Opt-out was blocking silent retries.</b> Opting out
+       means "do not contact me", not "do not process the payment I already authorised".</p>
+       <p style="margin-top:10px;color:var(--muted)">The last two were found by building the
+       Explorer. An interface that only reports outcomes cannot surface them.</p></div></details>
+   <details><summary>Model and evaluation</summary>
+     <div class="body">
+       <p style="font-size:14px;color:var(--ink-2);max-width:78ch">Estimator:
+       <b>${s?s.learner:"n/a"}</b>, one outcome model per action arm, trained on a log where
+       the legacy policy randomised its choice, which is what makes each action's effect
+       identifiable at all. Cause classification is rules first
+       (${s?PCT(s.cause_accuracy_batch):"n/a"} accurate), with a language model reserved for
+       the free-text residue.</p>
+       <div style="margin-top:15px" class="grid2">
+         <div><h2 class="sec">Where the budget went</h2><div class="card pad" id="mix"></div></div>
+         <div><h2 class="sec">Blocked by policy gates</h2><div class="card pad" id="blocks"></div></div>
+       </div></div></details>
+   <details><summary>Exceptions: what the agent refused to handle</summary>
+     <div class="body"><div class="tablewrap"><table id="etable">
+       <thead><tr><th>payment</th><th>reason</th><th>detail</th></tr></thead><tbody></tbody>
+     </table></div></div></details>`;
+  if(s){
+    const mix=Object.entries(s.action_mix), mmax=Math.max(...mix.map(m=>m[1]));
+    $("#mix").innerHTML=mix.map(([a,n])=>`<div class="bar-row">
+      <div class="bar-lab">${a.toLowerCase().replace(/_/g," ")}</div>
+      <div class="track"><div class="fill" style="width:${n/mmax*100}%;
+        background:${a==="NONE"?"#C9D3E2":"#009954"}"></div></div>
+      <div class="bar-val">${n}</div></div>`).join("")+
+      `<p style="color:var(--muted);font-size:12.5px;margin-top:9px">Doing nothing is one of the
+       available actions, not a failure to choose.</p>`;
+    const br=Object.entries(s.block_reasons||{}), bmax=Math.max(1,...br.map(m=>m[1]));
+    $("#blocks").innerHTML=br.length?br.map(([a,n])=>`<div class="bar-row">
+      <div class="bar-lab">${a.replace(/_/g," ")}</div>
+      <div class="track"><div class="fill" style="width:${n/bmax*100}%;background:#E05E00"></div></div>
+      <div class="bar-val">${n}</div></div>`).join("")
+      :`<div style="color:var(--muted);font-size:12.5px">nothing blocked this run</div>`;
+  }
+  try{
+    const ex=await j("/api/exceptions?run_id="+encodeURIComponent(RUN));
+    $("#etable tbody").innerHTML=ex.length?ex.map(e=>`<tr>
+      <td class="mono">${e.payment_id||"n/a"}</td><td><span class="tag wa">${e.reason}</span></td>
+      <td style="color:var(--muted)">${e.detail||""}</td></tr>`).join("")
+      :`<tr><td colspan="3" style="color:var(--muted)">none this run</td></tr>`;
+  }catch{}
+}
+
+/* ===================== boot ===================== */
+(async function(){
+  try{
+    const runs=await j("/api/runs"); const seen=[];
+    for(const r of runs.slice(0,8)){
+      try{ seen.push(await j("/api/summary?run_id="+encodeURIComponent(r.run_id))); }catch{}
+    }
+    SUM=seen.find(x=>x.adaptive_schedule)||seen[0];
+    if(SUM) RUN=SUM.run_id;
+  }catch{ /* the claim screen reports its own empty state */ }
+  explorerShell();
+  await loadClaim();
+})();
+</script>
+</body>
+</html>

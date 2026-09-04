@@ -1,0 +1,28 @@
+# Secrets. Never commit. Use .env.example as the template.
+.env
+.env.local
+*.pem
+
+# Generated data and models. Rebuild with: python tasks.py demo
+data/*
+!data/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# FUSE / bridge scratch
+.fuse_hidden*
