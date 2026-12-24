@@ -83,7 +83,7 @@ export default function Result({results, batch, ...loading}) {
   const a = results?.adaptive;
   return (
     <Section id="result" title="It collected ₹5.83 lakh. Not all of that counts."
-      lede="Before any payment was scored, about one in five was picked at random and left alone. What those customers paid anyway is the baseline, and the agent takes credit only for the money above it.">
+      lede="Before any of the 2,000 simulated payments was scored, about one in five was picked at random and left alone. What those customers paid anyway is the baseline, and the agent takes credit only for the money above it.">
       {!a || !batch ? <Waiting what="The results" {...loading} /> : <>
         <div className="split" role="img" aria-label={`${rupees(a.gross_recovered_rupees)} collected: ${rupees(a.counterfactual_rupees)} expected anyway, ${rupees(a.incremental_rupees)} credited to the agent`}>
           <div className="anyway" style={{flexGrow: a.counterfactual_rupees}}><b>{rupees(a.counterfactual_rupees)}</b><span>expected anyway, judging by the group left alone</span></div>

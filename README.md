@@ -90,7 +90,7 @@ project is clear about what it does not claim to beat).
 | **The money** | Baseline, intervention, incremental, cost - each labelled *estimated*, *assumed*, *derived*, *simulated* or *observed*. |
 | **Replay** | Any payment reconstructed from the append-only ledger. |
 | **How it works** | One flowchart: the control arm bypassing the pipeline, and the one box where money actually moves. |
-| **Workings** | Track 03's bar clause by clause, the Razorpay integration, limitations, defects found. |
+| **Workings** | Track 03's bar clause by clause, the Razorpay integration, defects found. |
 
 Toggling **opted out** in the Explorer strikes through the economically best action
 and turns a gate red. That single interaction is the compliance story.
@@ -334,42 +334,6 @@ so a second run with the same seed saw different fatigue counts and made
 different decisions - which would have made the README's reproducibility claim
 false. Contact lookups are now scoped to the run, and
 `test_same_seed_twice_gives_identical_results` pins it.
-
----
-
-## Limitations
-
-Stated plainly, because the alternative is being asked about them.
-
-- **The uplift matrix in `outcomes.py` is assumed, not measured.** The *level* of
-  recovery is not a forecast of production. The treated-vs-control *comparison*
-  is internally valid - both arms come from the same generator and the control
-  arm's uplift is zero by construction - and the *method* is validated
-  independently above. Failure-rate distributions are anchored to Razorpay's
-  published India benchmarks; the causal effect sizes are not.
-- **Timing curves are assumptions too.** `--no-timing` ablates them entirely so
-  the value of believing them can be measured rather than asserted.
-- **Message delivery is stubbed.** Owning a WhatsApp BSP account is not the
-  interesting part; the failure semantics - retry, dead-letter, circuit break  -
-  are real.
-- **The annoyance cost (₹12/contact) is a judgement, not a measurement.** It
-  alone determines how many people get messaged, so it lives in `config.py`
-  where it can be argued with.
-- **Contacts are scoped to a run**, so a re-run is a clean replay of the same
-  batch. Production would read an unscoped rolling contact history; the scope
-  is what makes an experiment an experiment, and
-  `tests/test_reproducibility.py` pins it.
-- **Messages can still reach people who pay on their own.** The simulator does not
-  say when an unprompted payment happens, so the plan carries on: 202 of the 1,166
-  messages. They count towards every cap.
-- **Silent retries are optimistic.** 530 of the 821 were on one-off payments, which
-  in practice usually need the customer to approve again.
-- **Single-touch per payment.** Multi-touch sequencing across days is a
-  contextual-bandit problem and is out of scope; the scheduler runs a sequence
-  within one action, not a policy across actions.
-- **Not built:** B2B receivables, voice recovery, a merchant-facing config UI.
-  Each was cut deliberately to keep one loop measurable rather than three
-  sketched.
 
 ---
 

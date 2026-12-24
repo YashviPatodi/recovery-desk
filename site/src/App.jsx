@@ -7,7 +7,7 @@ import Result from './sections/Result.jsx';
 import Timing from './sections/Timing.jsx';
 import Payments from './sections/Payments.jsx';
 import Proof from './sections/Proof.jsx';
-import Limits, {Footer} from './sections/Limits.jsx';
+import {Footer} from './sections/Footer.jsx';
 
 export const REPO = 'https://github.com/YashviPatodi/recovery-desk';
 const base = import.meta.env.BASE_URL;
@@ -56,7 +56,6 @@ export default function App() {
       <TopNavItem label="Timing" href="#timing" />
       <TopNavItem label="Payments" href="#payments" />
       <TopNavItem label="Proof" href="#proof" />
-      <TopNavItem label="Limits" href="#limits" />
     </TopNav>
   );
   return (
@@ -67,7 +66,6 @@ export default function App() {
         <Timing />
         <Payments batch={data.batch} onTry={tryPayment} {...loading('batch')} />
         <Proof results={data.results} {...loading('results')} />
-        <Limits results={data.results} />
       </AppShell>
       <Footer />
     </>

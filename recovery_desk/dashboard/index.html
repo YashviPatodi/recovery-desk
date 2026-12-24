@@ -968,22 +968,9 @@ async function loadWorkings(){
        have to trust a system's own log for something an outside system can settle.</p>
      <p style="font-size:13.5px;color:${rz&&rz.configured?"var(--emerald)":"var(--muted)"};margin-top:11px">
        ${rz?rz.note:"status unavailable"}</p>
-     <p style="font-size:13px;color:var(--muted);margin-top:11px;max-width:80ch">
-       Scope, stated plainly: two endpoints, used correctly. The decision, the control
-       group, the gates and the ledger all run without any network at all.</p>
    </div>
 
-   <h2 class="sec">Limitations, stated before you ask</h2>
-   <details open><summary>What is simulated, and what that means</summary>
-     <div class="body" style="font-size:14px;color:var(--ink-2);line-height:1.65;max-width:78ch">
-       <p>The effect sizes behind every outcome are a table we wrote, because no public
-       dataset of payment-recovery interventions exists. So the <b>level</b> of recovery here
-       is not a forecast of production.</p>
-       <p style="margin-top:10px">Two things survive that. The treated-versus-control
-       <b>comparison</b> is internally valid, because both arms come from the same generator
-       and the control arm's uplift is zero by construction. And the <b>method</b> is
-       validated separately against a randomised trial where the true effect is known.
-       Run <span class="mono">python tasks.py validate</span>.</p></div></details>
+   <h2 class="sec">Behind the numbers</h2>
    <details><summary>Engineering log: four defects found and fixed</summary>
      <div class="body" style="font-size:14px;color:var(--ink-2);line-height:1.65;max-width:78ch">
        <p style="color:var(--muted);margin-bottom:12px">What went wrong during development, and how each fault was found. Included because a
