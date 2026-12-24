@@ -30,9 +30,8 @@ function Strip({name, tone, values, truth, recorded, tallest}) {
   );
 }
 
-function Rerun({payments, results}) {
+function Rerun({payments, results, truth}) {
   const [runs, setRuns] = useState({pa: [], pf: []});
-  const truth = useMemo(() => ({pa: trueValue(payments, 'pa'), pf: trueValue(payments, 'pf')}), [payments]);
   const first = useRef(null);
   const count = runs.pa.length;
   const add = times => setRuns(old => {
@@ -71,18 +70,19 @@ function Rerun({payments, results}) {
       <div className="axis" aria-hidden="true">{[-200000, 0, 200000, 400000, 600000].map(v => <span key={v} style={{left: `${x(v)}%`}}>{v === 0 ? '₹0' : `${v < 0 ? '−' : ''}₹${Math.abs(v) / 100000}L`}</span>)}</div>
       <p className="legend"><span className="key-recorded" /> Recorded run <span className="key-truth" /> True value, luck removed</p>
       <p role="status" className="rerun-verdict">
-        {count === 0 ? <>The recorded runs gave {rupees(results.adaptive.incremental_rupees)} and {rupees(results.fixed.incremental_rupees)}. The true values, which only a simulation can know, are {rupees(truth.pa)} and {rupees(truth.pf)}.</>
+        {count === 0 ? <>The recorded runs gave {rupees(results.adaptive.incremental_rupees)} and {rupees(results.fixed.incremental_rupees)}. The true values, which only a simulation can know, are {rupees(truth.pa)} and {rupees(truth.pf)}, so both runs came out high.</>
           : <>Timing by cause came out ahead in <b>{n(wins)} of {plural(count, 'rerun')}</b>.{count >= LIMIT && ' That is the limit. Clear to start over.'}
-            {count >= 100 && ' The averages sit a little below the true values because the 418 payments left alone happened to be slightly likelier to pay by themselves.'}</>}
+            {count >= 100 && ' The averages sit a little below the true values because the lottery left alone 418 payments with slightly better odds than the rest.'}</>}
       </p>
     </div>
   );
 }
 
 export default function Result({results, batch, ...loading}) {
+  const truth = useMemo(() => batch && {pa: trueValue(batch.payments, 'pa'), pf: trueValue(batch.payments, 'pf')}, [batch]);
   const a = results?.adaptive;
   return (
-    <Section id="result" title="It collected ₹5.97 lakh. It claims only half."
+    <Section id="result" title="It collected ₹5.83 lakh. Not all of that counts."
       lede="Before any payment was scored, about one in five was picked at random and left alone. What those customers paid anyway is the baseline, and the agent takes credit only for the money above it.">
       {!a || !batch ? <Waiting what="The results" {...loading} /> : <>
         <div className="split" role="img" aria-label={`${rupees(a.gross_recovered_rupees)} collected: ${rupees(a.counterfactual_rupees)} expected anyway, ${rupees(a.incremental_rupees)} credited to the agent`}>
@@ -95,7 +95,8 @@ export default function Result({results, batch, ...loading}) {
           <div><dt>95% range</dt><dd>{rupees(a.incremental_ci_rupees[0])} to {rupees(a.incremental_ci_rupees[1])}</dd><dd className="fact-note">for the agent’s share. Wide, because the group left alone is small</dd></div>
           <div><dt>Messages sent</dt><dd>{n(a.contacts_sent)}</dd><dd className="fact-note">against {n(results.fixed.contacts_sent)} on the fixed schedule</dd></div>
         </dl>
-        <Rerun payments={batch.payments} results={results} />
+        <p className="lucky"><b>This run was a lucky one.</b> The group left alone paid less often than its odds suggested, which flatters the agent. With luck removed, it is worth {rupees(truth.pa)}.</p>
+        <Rerun payments={batch.payments} results={results} truth={truth} />
       </>}
     </Section>
   );

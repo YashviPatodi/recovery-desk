@@ -25,7 +25,7 @@ Two stages, and the second is the one that matters.
 
 `NONE` is a first-class action, not a fallback. A 180-rupee order does not
 justify three WhatsApp messages, and the policy says so by choosing it on
-roughly one treated payment in seven.
+about one treated payment in sixteen.
 
 The prices here are EX ANTE: the policy pays for the plan it commits to. What
 was actually sent is recorded separately by the executor, and `metrics`

@@ -128,6 +128,7 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
 
 .band.ink :focus-visible { outline-color: var(--yellow); }
 .controls button, .timing-controls button { min-width: 24px; min-height: 24px; }
+.lucky { max-width: 60ch; margin: 40px 0 0; font-size: 1.125rem; line-height: 1.55; }
 .case-note { font-size: .9375rem; color: var(--quiet); margin: 0 0 16px; }
 .phone-verdict { display: none; }
 .limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 48px; margin: 0; } .limits dt { font-weight: 700; font-size: 1.125rem; margin-bottom: 6px; } .limits dd { margin: 0; line-height: 1.5; color: var(--quiet); }
@@ -156,3 +157,4 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
 }
 @media (max-width: 400px) { .timing-controls, .more-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 700px) { .split { flex-direction: column; height: auto; } .split > div { flex: none !important; } }

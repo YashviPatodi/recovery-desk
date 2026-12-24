@@ -41,7 +41,7 @@ function Record({p, whys, onTry}) {
               {p.stopped && ` Stopped because ${BLOCK[p.stopped]}.`}</>}
               {p.sent > 0 && <ul>{p.plan.slice(0, p.sent).map(([at, w]) => <li key={at + w}>{when(at)}: {mid(why(whys[w]))}</li>)}</ul>}</li>
           </>}
-        <li><b>Result</b> {outcome(p) === 'acted' ? `Paid after try ${p.used}.${p.sent > p.used ? ' The run had already queued the rest.' : ''}` : outcome(p) === 'own' ? 'Paid without any help.' : 'Never paid.'}</li>
+        <li><b>Result</b> {outcome(p) === 'acted' ? `Paid after try ${p.used}.${p.plan.length > p.sent ? ' The rest of the plan was dropped.' : ''}` : outcome(p) === 'own' ? 'Paid without any help.' : 'Never paid.'}</li>
       </ol>
       {p.blocked && <p className="case-note">The recorded run stops when its best option is not allowed. The desk goes on to the best one that is.</p>}
       <Button label="Try it on the desk" onClick={() => onTry({

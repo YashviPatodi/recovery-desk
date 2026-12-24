@@ -49,8 +49,8 @@ test('timing curves match Python', () => {
 
 test('the recorded run reproduces the published headline', () => {
   expect(payments).toHaveLength(2000);
-  expect(Math.round(incremental(payments, p => p.recovered))).toBe(300688);
-  expect(Math.round(results.fixed.incremental_rupees)).toBe(173506);
+  expect(Math.round(incremental(payments, p => p.recovered))).toBe(407513);
+  expect(Math.round(results.fixed.incremental_rupees)).toBe(249788);
 });
 
 test('reruns centre near the true value and favour the schedule by cause', () => {
@@ -58,7 +58,22 @@ test('reruns centre near the true value and favour the schedule by cause', () =>
   const [a, f] = ['pa', 'pf'].map(odds => Array.from({length: 400}, () => rerun(payments, odds, random)));
   const mean = xs => xs.reduce((s, x) => s + x, 0) / xs.length;
   expect(trueValue(payments, 'pa')).toBeGreaterThan(trueValue(payments, 'pf') * 1.5);
+  // README, RESULTS and the page all call the recorded run lucky and quote these.
+  expect(Math.round(trueValue(payments, 'pa') / 1000)).toBe(328);
+  expect(Math.round(trueValue(payments, 'pf') / 1000)).toBe(166);
+  expect(results.adaptive.incremental_rupees).toBeGreaterThan(trueValue(payments, 'pa'));
   expect(mean(a)).toBeGreaterThan(mean(f) + 100_000);
+});
+
+test('no customer gets more than three messages in any seven days, and none after paying', () => {
+  const inbox = {};
+  for (const p of payments) {
+    if (p.via) expect(p.sent).toBe(p.used);
+    if (['LINK_WHATSAPP', 'LINK_SMS', 'LINK_EMAIL', 'MANDATE_REAUTH'].includes(p.action)) (inbox[p.customer] ??= []).push(...p.plan.slice(0, p.sent).map(([at]) => parseTime(at)));
+  }
+  const sent = Object.values(inbox);
+  expect(sent.flat()).toHaveLength(results.adaptive.contacts_sent);
+  for (const times of sent) for (const t of times) expect(times.filter(u => t - u >= 0 && t - u < 7 * 86_400_000).length).toBeLessThanOrEqual(3);
 });
 
 test('the desk prices recorded payments the way the recorded run did', () => {

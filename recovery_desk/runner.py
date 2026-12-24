@@ -12,8 +12,10 @@ Order of operations per run:
      anything the policy computed.
   3. Score by uplift, allocate the scarce contact budget by EV density, gate,
      enqueue, execute.
-  4. Run each treated payment's scheduled attempt sequence, stopping at the
-     first success.
+  4. Play every scheduled attempt in the batch in time order, whoever it
+     belongs to. A customer with three failed payments has one inbox, so each
+     attempt is gated against the messages that customer has really had in the
+     last week, and a payment that has come back is not chased again.
   5. Write everything to the append-only ledger as it happens.
 
 The circuit breaker halts the whole batch if the send channel starts failing
@@ -25,7 +27,7 @@ import json
 import math
 import random
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import db, diagnose, execute, gates, outcomes, policy, timing, uplift
 from .config import (CHANNEL_FAILURE_CIRCUIT_BREAKER, CONTACT_ACTIONS,
@@ -135,6 +137,85 @@ def train_model(con, cfg: RunConfig):
     return model, stats, (X, A, Y)
 
 
+def _play(con, cfg: RunConfig, run_id: str, adapter, cases: dict, meta: dict,
+          gt: dict) -> tuple[int, int, bool]:
+    """Fire the whole batch's attempts in the order they are due.
+
+    Running payment by payment instead was a defect: every payment was checked
+    against a contact count taken before anything had been sent, so a customer
+    with several failures got a full plan for each. In time order, the gate
+    sees every message already sent, whichever payment it was about.
+
+    A payment that comes back because of an attempt is not chased again. One
+    that comes back on its own still gets its plan, because the simulator does
+    not say WHEN that happens; its messages count towards every cap.
+    """
+    sends = failures = 0
+    window = timedelta(days=cfg.fatigue_window_days)
+    due = sorted((when, pid, i) for pid, c in cases.items()
+                 for i, (when, _why) in enumerate(c["plan"]))
+    for n, (when, pid, i) in enumerate(due):
+        c, m, g = cases[pid], meta[pid], gt[pid]
+        if c["stopped"] or c["won_at"]:
+            continue
+        p, action = c["payment"], c["action"]
+        in_window = gates.contacts_in_window(
+            con, p["customer_id"], when, cfg.fatigue_window_days, run_id=run_id)
+        gr = gates.evaluate(
+            action=action, payment=p, cause_pred=m["cause_pred"],
+            contacts_in_window=in_window,
+            merchant_contacts_today=gates.merchant_contacts_today(
+                con, p["merchant_id"], when.strftime("%Y-%m-%d"), run_id=run_id),
+            send_hour=when.hour)
+        if not gr.allowed:
+            c["stopped"] = (i + 1, gr.reason)
+            db.log(con, run_id, "attempt.blocked", pid, attempt=i + 1,
+                   action=action, reason=gr.reason, contacts_in_window=in_window,
+                   at=when.isoformat(timespec="minutes"))
+            continue
+
+        idem = execute.enqueue(con, run_id, pid, action, i + 1)
+        if idem is None:
+            continue
+        ok, _ref = execute.execute_one(con, adapter, run_id, p, action, idem,
+                                       at=when.isoformat(timespec="seconds"))
+        sends += 1
+        failures += int(not ok)
+        if ok:
+            # Fatigue: this payment's earlier attempts, plus anything the
+            # customer was sent this week about their other payments.
+            own = sum(w >= when - window for w in c["fired"]) \
+                if action in CONTACT_ACTIONS else 0
+            before = in_window - own + len(c["fired"])
+            c["fired"].append(when)
+            if not c["organic"] and c["rng"].random() < outcomes.attempt_odds(
+                    g["true_cause"], action, before, when, m["failed_at"],
+                    p["failure_reason"], cfg.use_timing):
+                c["won_at"] = when.isoformat(timespec="minutes")
+        else:
+            c["stopped"] = (i + 1, "channel_dead_letter")
+
+        # Checked after every send, including failed ones: a provider that is
+        # completely down never has the success this used to wait for.
+        if sends >= 40 and failures / sends > CHANNEL_FAILURE_CIRCUIT_BREAKER:
+            why = (f"channel failure rate {failures}/{sends} exceeded "
+                   f"{CHANNEL_FAILURE_CIRCUIT_BREAKER:.0%}")
+            con.execute("UPDATE runs SET halted=1, halt_reason=? WHERE run_id=?",
+                        (why, run_id))
+            db.log(con, run_id, "run.halted", None, reason=why)
+            for _w, other, j in due[n + 1:]:
+                o = cases[other]
+                if o["stopped"] or o["won_at"]:
+                    continue
+                o["stopped"] = (j + 1, "circuit_breaker")
+                if not o["fired"]:
+                    con.execute("INSERT INTO exceptions (run_id, payment_id,"
+                                " reason, detail) VALUES (?,?,?,?)",
+                                (run_id, other, "skipped_circuit_breaker", why))
+            return sends, failures, True
+    return sends, failures, False
+
+
 def run(con, cfg: RunConfig) -> str:
     run_id = f"run_{datetime.now(timezone.utc):%Y%m%d%H%M%S}_{uuid.uuid4().hex[:6]}"
     con.execute("INSERT INTO runs (run_id, started_at, config) VALUES (?,?,?)",
@@ -150,7 +231,6 @@ def run(con, cfg: RunConfig) -> str:
     db.log(con, run_id, "model.trained", None, **stats)
 
     assign_rng = random.Random(cfg.seed + 12345)     # separate stream on purpose
-    outcome_rng = random.Random(cfg.seed + 777)
 
     adapter = RazorpayAdapter(
         live=cfg.live_razorpay,
@@ -216,9 +296,8 @@ def run(con, cfg: RunConfig) -> str:
     # `scored` keeps the control arm's estimates for evaluation only; `by_id`
     # is what the executor consults, and it contains treated units alone.
 
-    # ---- stage 3+4: gate, execute, realise ------------------------------
-    sends = failures = 0
-    halted, halt_reason = False, None
+    # ---- stage 3: gate and commit each plan ------------------------------
+    cases = {}
     for p in payments:
         pid, arm, m = p["payment_id"], arms[p["payment_id"]], meta[p["payment_id"]]
         cand = by_id.get(pid)                  # treated only -> drives action
@@ -250,12 +329,6 @@ def run(con, cfg: RunConfig) -> str:
                 send_hour=send_hour)
 
         effective = action if gr.allowed else NONE
-        if halted and effective != NONE:
-            effective = NONE
-            con.execute("INSERT INTO exceptions (run_id, payment_id, reason, detail)"
-                        " VALUES (?,?,?,?)",
-                        (run_id, pid, "skipped_circuit_breaker", halt_reason))
-
         plan = _plan(m["cause_pred"], effective, m["failed_at"],
                      p["failure_reason"], cfg.adaptive_schedule)
 
@@ -279,80 +352,38 @@ def run(con, cfg: RunConfig) -> str:
                ev_paise=round(cand.ev_paise, 1) if cand else 0.0,
                n_attempts=len(plan), gate=gr.to_json())
 
-        # ---- execute the plan ONE ATTEMPT AT A TIME -----------------------
-        # Previously the whole plan was approved once and a single message was
-        # queued, so the cost model charged for three sends, the outcome model
-        # gave three chances, and the ledger held one row. Three different
-        # numbers for the same action.
-        #
-        # Now each attempt is gated immediately before it fires -- against the
-        # hour it will actually send at, and against a contact count that
-        # includes the attempts this plan has already made. A plan can
-        # therefore be stopped half way through, which is what a contact cap
-        # means in practice.
-        fired: list = []
-        stopped_at = None
-        for i, (when, why) in enumerate(plan):
-            gr_i = gates.evaluate(
-                action=effective, payment=p, cause_pred=m["cause_pred"],
-                contacts_in_window=m["prior_contacts"] + sum(
-                    1 for _w, _y in fired if effective in CONTACT_ACTIONS),
-                merchant_contacts_today=gates.merchant_contacts_today(
-                    con, p["merchant_id"], when.strftime("%Y-%m-%d"), run_id=run_id),
-                send_hour=when.hour)
-            if not gr_i.allowed:
-                stopped_at = {"attempt": i + 1, "reason": gr_i.reason}
-                db.log(con, run_id, "attempt.blocked", pid, attempt=i + 1,
-                       action=effective, reason=gr_i.reason,
-                       at=when.isoformat(timespec="minutes"))
-                break
+        # Each payment has its own random stream, so what happens to one never
+        # shifts the luck of the next, and two schedules can be compared on
+        # the same draws.
+        rng = random.Random(f"{cfg.seed + 777}:{pid}")
+        cases[pid] = {
+            "payment": p, "arm": arm, "action": effective, "plan": plan,
+            "rng": rng, "fired": [], "stopped": None, "won_at": None,
+            "organic": outcomes.comes_back_alone(rng, gt[pid]["organic_p"])}
 
-            idem = execute.enqueue(con, run_id, pid, effective, i + 1)
-            if idem is None:
-                continue
-            ok, _ref = execute.execute_one(con, adapter, run_id, p, effective, idem)
-            sends += 1
-            failures += int(not ok)
-            if ok:
-                fired.append((when, why))
-            else:
-                stopped_at = {"attempt": i + 1, "reason": "channel_dead_letter"}
-                break
+    # ---- stage 4: play every attempt in the batch in time order ----------
+    sends, failures, halted = _play(con, cfg, run_id, adapter, cases, meta, gt)
 
-            if sends >= 40 and failures / sends > CHANNEL_FAILURE_CIRCUIT_BREAKER:
-                halted, halt_reason = True, (
-                    f"channel failure rate {failures}/{sends} exceeded "
-                    f"{CHANNEL_FAILURE_CIRCUIT_BREAKER:.0%}")
-                con.execute("UPDATE runs SET halted=1, halt_reason=? WHERE run_id=?",
-                            (halt_reason, run_id))
-                db.log(con, run_id, "run.halted", None, reason=halt_reason)
-                stopped_at = {"attempt": i + 1, "reason": "circuit_breaker"}
-                break
-
-        if stopped_at:
+    for pid, c in cases.items():
+        if c["stopped"]:
             con.execute("UPDATE decisions SET stopped_at_attempt=?, stop_reason=?"
                         " WHERE run_id=? AND payment_id=?",
-                        (stopped_at["attempt"], stopped_at["reason"], run_id, pid))
-
-        # The outcome may only use the attempts that were actually sent.
-        g = gt[pid]
-        acted = effective if fired else NONE
+                        (*c["stopped"], run_id, pid))
         con.execute("UPDATE decisions SET attempts_fired=? WHERE run_id=? AND"
-                    " payment_id=?", (len(fired), run_id, pid))
-        res = outcomes.realise_sequence(
-            outcome_rng, g["true_cause"], g["organic_p"], acted,
-            m["prior_contacts"], fired, m["failed_at"],
-            p["failure_reason"], use_timing=cfg.use_timing)
-
+                    " payment_id=?", (len(c["fired"]), run_id, pid))
+        # The outcome may only credit attempts that were actually sent, and
+        # never for a payment that was coming back anyway.
+        acted = c["action"] if c["fired"] else NONE
+        recovered = c["organic"] or c["won_at"] is not None
+        used = 0 if c["organic"] else len(c["fired"])
+        amount = c["payment"]["amount_paise"]
         con.execute("INSERT OR REPLACE INTO outcomes VALUES (?,?,?,?,?,?,?,?)",
-                    (run_id, pid, arm, int(res["recovered"]), p["amount_paise"],
-                     acted if res["recovered"] and not res["organic_only"] else None,
-                     res["attempts_used"], res["won_at"]))
-        db.log(con, run_id, "outcome", pid, arm=arm, action=acted,
-               attempts_planned=len(plan), attempts_fired=len(fired),
-               recovered=int(res["recovered"]), attempts_used=res["attempts_used"],
-               won_at=res["won_at"], organic_only=res["organic_only"],
-               amount_paise=p["amount_paise"])
+                    (run_id, pid, c["arm"], int(recovered), amount,
+                     acted if c["won_at"] else None, used, c["won_at"]))
+        db.log(con, run_id, "outcome", pid, arm=c["arm"], action=acted,
+               attempts_planned=len(c["plan"]), attempts_fired=len(c["fired"]),
+               recovered=int(recovered), attempts_used=used, won_at=c["won_at"],
+               organic_only=c["organic"] or not c["fired"], amount_paise=amount)
 
     db.log(con, run_id, "run.finished", None, sends=sends, send_failures=failures,
            cause_accuracy_batch=cause_hits / max(1, len(payments)),

@@ -126,6 +126,22 @@ def realise(rng: random.Random, true_cause: str, organic_p: float,
     return (rng.random() < p), p
 
 
+def attempt_odds(true_cause: str, action: str, contacts_before: int,
+                 when: datetime, failed_at: datetime, reason_text: str = "",
+                 use_timing: bool = True) -> float:
+    """P(this one attempt brings the payment back), on top of organic recovery."""
+    mult = timing_multiplier(true_cause, when, failed_at, reason_text) \
+        if use_timing else 1.0
+    p = (UPLIFT.get(true_cause, {}).get(action, 0.0)
+         * (FATIGUE_DECAY ** max(0, contacts_before)) * mult)
+    return min(0.97, max(0.0, p))
+
+
+def comes_back_alone(rng: random.Random, organic_p: float) -> bool:
+    """The counterfactual draw, made once per payment."""
+    return rng.random() < min(0.97, max(0.0, organic_p))
+
+
 def realise_sequence(rng: random.Random, true_cause: str, organic_p: float,
                      action: str, prior_contacts: int,
                      attempts: list[tuple[datetime, str]],
@@ -146,18 +162,15 @@ def realise_sequence(rng: random.Random, true_cause: str, organic_p: float,
                 "p_first": p, "organic_only": True}
 
     # counterfactual draw first, once
-    if rng.random() < min(0.97, max(0.0, organic_p)):
+    if comes_back_alone(rng, organic_p):
         return {"recovered": True, "attempts_used": 0, "won_at": None,
                 "p_first": organic_p, "organic_only": True}
 
     used, p_first = 0, 0.0
     for i, (when, _why) in enumerate(attempts):
         used += 1
-        up = UPLIFT.get(true_cause, {}).get(action, 0.0)
-        mult = timing_multiplier(true_cause, when, failed_at, reason_text) \
-            if use_timing else 1.0
-        p = up * (FATIGUE_DECAY ** max(0, prior_contacts + i)) * mult
-        p = min(0.97, max(0.0, p))
+        p = attempt_odds(true_cause, action, prior_contacts + i, when, failed_at,
+                         reason_text, use_timing)
         if i == 0:
             p_first = p
         if rng.random() < p:

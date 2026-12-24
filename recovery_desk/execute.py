@@ -39,8 +39,12 @@ def enqueue(con, run_id: str, payment_id: str, action: str, attempt_no: int) -> 
 
 
 def execute_one(con, adapter, run_id: str, payment: dict, action: str,
-                idem: str) -> tuple[bool, str | None]:
-    """Fire one action. Returns (delivered, provider_ref)."""
+                idem: str, at: str | None = None) -> tuple[bool, str | None]:
+    """Fire one action. Returns (delivered, provider_ref).
+
+    `at` is when the attempt is scheduled to reach the customer. The contact
+    is recorded at that time, because the weekly and daily caps are about the
+    customer's calendar, not about when this script happened to run."""
     if action == NONE:
         return True, None
 
@@ -78,7 +82,7 @@ def execute_one(con, adapter, run_id: str, payment: dict, action: str,
                     "INSERT INTO contacts (run_id, customer_id, merchant_id, ts,"
                     " action_type) VALUES (?,?,?,?,?)",
                     (run_id, payment["customer_id"], payment["merchant_id"],
-                     db.now(), action))
+                     at or db.now(), action))
             return True, ref
 
         except ChannelError as e:

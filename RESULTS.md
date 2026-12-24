@@ -20,12 +20,11 @@ committing a database: you can check the number instead of trusting it.
 
 `data/recovery.db` is committed so the numbers can be inspected without running
 anything. It holds the headline run, generated on the author's machine, and its
-run id is `run_20260904065438_e9abea`.
+run id is `run_20261224114720_8c2cbf`.
 
 The report printed under **run 1** below carries a different run id, because it
-was produced by a clean run of `python tasks.py demo` on entirely different
-hardware. Every figure is identical: 1,582 treated and 418 control, 4,098 actions,
-2,933 attempts, 1,596 contacts, 79.1% cause accuracy, Rs 300,688 incremental. The
+was produced by generating the data again from scratch. Every figure is identical: 1,582 treated and 418 control, 3,373 actions,
+2,705 attempts, 1,166 contacts, 79.1% cause accuracy, Rs 407,513 incremental. The
 run id is a timestamp and is the only thing that differs.
 
 That is the reproducibility claim, shown rather than asserted. Runs 2 and 3 are
@@ -38,33 +37,57 @@ this file.
 
 ---
 
+## How much of this is luck
+
+One run is one roll of the dice, and these runs came out high: the control arm
+happened to pay less than usual. The simulator's odds are known, so the batch can
+be replayed many times and the luck averaged out:
+
+| Schedule | This run | Luck removed |
+|---|---|---|
+| Adaptive | Rs 407,513 | **Rs 327,930** |
+| Fixed T+3 | Rs 249,788 | **Rs 166,240** |
+
+`python site/scripts/export_data.py` prints the right-hand column. It first checks
+that its replay matches the recorded run on every payment.
+
+These figures replace an earlier run (Rs 300,688 and Rs 173,506). That engine
+applied the weekly message limit to each payment separately and kept messaging
+after a customer had paid. With luck removed it was worth Rs 381,155. Obeying
+the limit, and counting how each extra message wears a customer out across all
+their payments, costs about Rs 53,000 and saves 430 messages.
+
+---
+
 ## 1. Adaptive schedule, the headline run
 
 ```
   RECOVERY DESK  ---  batch report
   --------------------------------------------------------------
-  run                run_20260904201351_e263ff
+  run                run_20261224114724_a5b530
   estimator          T-learner   schedule: adaptive (cause-conditional)
   arms               1582 treated / 418 control
   failed volume      Rs 1,520,293 (treated arm)
 
   THE HEADLINE
-  incremental        Rs 300,688   95% CI [Rs 141,437, Rs 437,539]
-  lift               +21.79 pp   95% CI [+17.51, +25.91]
+  incremental        Rs 407,513   95% CI [Rs 312,437, Rs 500,837]
+  lift               +23.61 pp   95% CI [+19.54, +27.87]
   significant        yes
 
   FOR CONTRAST, the number everyone else reports
-  gross recovered    Rs 596,745  (38.1% of treated payments)
-  of which counterfactual (would have recovered anyway): Rs 296,057
-  control arm        16.3% recovered with no contact
+  gross recovered    Rs 583,172  (37.5% of treated payments)
+  of which counterfactual (would have recovered anyway): Rs 175,658
+  control arm        13.9% recovered with no contact
 
   COST AND CONTROLS
-  actions executed   4098  (retries + contacts)
-  attempts run       2933  (scheduled retries within actions)
-  customer contacts  1596  (the ones that cost goodwill)
-  contacts/recovery  2.65
-  incremental/contact Rs 188
+  actions executed   3373  (retries + contacts)
+  attempts run       2705  (scheduled retries within actions)
+  customer contacts  1166  (the ones that cost goodwill)
+  contacts/recovery  1.97
+  incremental/contact Rs 349
   blocked by gates   23  {'opted_out': 23}
+  plans cut short    117  {'channel_dead_letter': 2, 'contact_cap': 115}
+  over weekly cap    0 of 355 customers contacted
   dead-lettered      2
   exceptions         2
   cause accuracy     79.1%
@@ -81,35 +104,38 @@ this file.
 
 ## 2. Fixed T+3, the documented Razorpay baseline
 
-Same corpus, same seed, same model. The only change is the retry schedule.
+Same corpus, same seed, same method. The retry schedule changes, and the model is
+retrained on it, so the actions it picks change too.
 
 ```
   RECOVERY DESK  ---  batch report
   --------------------------------------------------------------
-  run                run_20260904201529_8f9ecf
+  run                run_20261224114720_e04a78
   estimator          T-learner   schedule: fixed T+3
   arms               1582 treated / 418 control
   failed volume      Rs 1,520,293 (treated arm)
 
   THE HEADLINE
-  incremental        Rs 173,506   95% CI [Rs 16,458, Rs 316,227]
-  lift               +18.41 pp   95% CI [+14.76, +21.98]
+  incremental        Rs 249,788   95% CI [Rs 157,066, Rs 338,156]
+  lift               +11.91 pp   95% CI [+7.88, +15.96]
   significant        yes
 
   FOR CONTRAST, the number everyone else reports
-  gross recovered    Rs 423,426  (28.7% of treated payments)
-  of which counterfactual (would have recovered anyway): Rs 249,920
-  control arm        10.3% recovered with no contact
+  gross recovered    Rs 425,447  (25.8% of treated payments)
+  of which counterfactual (would have recovered anyway): Rs 175,658
+  control arm        13.9% recovered with no contact
 
   COST AND CONTROLS
-  actions executed   3037  (retries + contacts)
-  attempts run       2361  (scheduled retries within actions)
-  customer contacts  1845  (the ones that cost goodwill)
-  contacts/recovery  4.06
-  incremental/contact Rs 94
+  actions executed   2483  (retries + contacts)
+  attempts run       2076  (scheduled retries within actions)
+  customer contacts  1297  (the ones that cost goodwill)
+  contacts/recovery  3.18
+  incremental/contact Rs 193
   blocked by gates   26  {'opted_out': 26}
-  dead-lettered      3
-  exceptions         3
+  plans cut short    179  {'channel_dead_letter': 2, 'contact_cap': 177}
+  over weekly cap    0 of 356 customers contacted
+  dead-lettered      2
+  exceptions         2
   cause accuracy     79.1%
 
   ACTION MIX (treated arm)
@@ -121,8 +147,8 @@ Same corpus, same seed, same model. The only change is the retry schedule.
     LINK_SMS             37
 ```
 
-**Read this next to run 1.** Adaptive earns Rs 188 per customer contact against
-Rs 94, and gets there using 1,596 contacts instead of 1,845. The gain comes from
+**Read this next to run 1.** Adaptive earns Rs 349 per customer contact against
+Rs 193, and gets there using 1,166 contacts instead of 1,297. The gain comes from
 retrying at the right moment for the cause, not from contacting more people.
 
 ---
@@ -136,30 +162,32 @@ was sent, so the headline goes **up**:
 ```
   RECOVERY DESK  ---  batch report
   --------------------------------------------------------------
-  run                run_20260904201647_adeeab
+  run                run_20261224114720_e46599
   estimator          T-learner   schedule: adaptive (cause-conditional)
   arms               1582 treated / 418 control
   failed volume      Rs 1,520,293 (treated arm)
 
   THE HEADLINE
-  incremental        Rs 387,829   95% CI [Rs 223,982, Rs 534,685]
-  lift               +33.88 pp   95% CI [+29.70, +38.07]
+  incremental        Rs 458,366   95% CI [Rs 363,075, Rs 556,217]
+  lift               +27.97 pp   95% CI [+23.84, +32.50]
   significant        yes
 
   FOR CONTRAST, the number everyone else reports
-  gross recovered    Rs 732,819  (47.3% of treated payments)
-  of which counterfactual (would have recovered anyway): Rs 344,991
-  control arm        13.4% recovered with no contact
+  gross recovered    Rs 634,024  (41.8% of treated payments)
+  of which counterfactual (would have recovered anyway): Rs 175,658
+  control arm        13.9% recovered with no contact
 
   COST AND CONTROLS
-  actions executed   4075  (retries + contacts)
-  attempts run       2787  (scheduled retries within actions)
-  customer contacts  2160  (the ones that cost goodwill)
-  contacts/recovery  2.89
-  incremental/contact Rs 180
+  actions executed   3091  (retries + contacts)
+  attempts run       2486  (scheduled retries within actions)
+  customer contacts  1422  (the ones that cost goodwill)
+  contacts/recovery  2.15
+  incremental/contact Rs 322
   blocked by gates   33  {'opted_out': 33}
-  dead-lettered      4
-  exceptions         4
+  plans cut short    213  {'channel_dead_letter': 2, 'contact_cap': 211}
+  over weekly cap    0 of 390 customers contacted
+  dead-lettered      2
+  exceptions         2
   cause accuracy     79.1%
 
   ACTION MIX (treated arm)
@@ -170,7 +198,7 @@ was sent, so the headline goes **up**:
     SUGGEST_ALT_METHOD   69
 ```
 
-Rs 387,829 measures how generous the simulator has become, not how good the
+Rs 458,366 measures how generous the simulator has become, not how good the
 policy is. It is included because leaving it out would make run 1 look better
 than the evidence supports, and because it is the reason runs 1 and 2 are both
 measured with the timing model on.

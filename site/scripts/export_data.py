@@ -4,8 +4,9 @@ recorded batch, and the T+3 baseline re-run on the same payments.
 Works on a temporary copy of data/recovery.db, so the committed database is
 never modified. Fails if the headline it reproduces is not the published one.
 """
-import json, os, shutil, sys, tempfile
-from datetime import datetime
+import json, os, random, shutil, sys, tempfile
+from collections import defaultdict
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,11 +20,11 @@ os.environ["RD_DB"] = str(work / "data" / "recovery.db")
 
 import numpy as np  # noqa: E402
 from recovery_desk import db, evaluation, metrics, outcomes, runner, validate  # noqa: E402
-from recovery_desk.config import CONTACT_ACTIONS, FATIGUE_DECAY, RunConfig  # noqa: E402
+from recovery_desk.config import CONTACT_ACTIONS, FATIGUE_DECAY, MAX_CONTACTS_PER_CUSTOMER_WEEK, RunConfig  # noqa: E402
 from recovery_desk.uplift import CAT, NUM  # noqa: E402
 
-PUBLISHED = "run_20260904065438_e9abea"
 con = db.connect()
+PUBLISHED = db.one(con, "SELECT run_id FROM runs ORDER BY started_at DESC LIMIT 1")["run_id"]
 
 # ------------------------------------------------------------------ model
 model, stats, _ = runner.train_model(con, RunConfig())
@@ -51,8 +52,8 @@ model_json = {"arms": {a: arm_json(a, arm) for a, arm in model.arms.items()},
 # ------------------------------------------------------------ both schedules
 fixed_run = runner.run(con, RunConfig(adaptive_schedule=False))
 summary = {"adaptive": metrics.summarise(con, PUBLISHED), "fixed": metrics.summarise(con, fixed_run)}
-assert round(summary["adaptive"]["incremental_rupees"]) == 300688
-assert round(summary["fixed"]["incremental_rupees"]) == 173506, summary["fixed"]["incremental_rupees"]
+assert round(summary["adaptive"]["incremental_rupees"]) == 407513
+assert round(summary["fixed"]["incremental_rupees"]) == 249788, summary["fixed"]["incremental_rupees"]
 
 
 def rows(run_id):
@@ -63,18 +64,73 @@ def rows(run_id):
         WHERE d.run_id = ? ORDER BY d.payment_id""", (run_id,))
 
 
-def true_odds(r):
-    """P(recovered) under the simulator's own rules for the attempts really sent."""
-    miss = 1 - r["organic_p"]
-    failed = datetime.fromisoformat(r["failed_at"])
-    effect = outcomes.UPLIFT.get(r["true_cause"], {}).get(r["chosen_action"], 0.0)
-    for i, a in enumerate(json.loads(r["schedule"])[:r["attempts_fired"]]):
-        m = outcomes.timing_multiplier(r["true_cause"], datetime.fromisoformat(a["at"]), failed, r["failure_reason"])
-        miss *= 1 - min(0.97, max(0.0, effect * FATIGUE_DECAY ** i * m))
-    return 1 - miss
+def replay(records, roll):
+    """The execution loop in runner._play, without the database.
+
+    `roll(payment_id)` gives a payment's random stream. Returns what each
+    payment did, and its chance of recovery given the messages everyone else
+    received. A payment's own later attempts are followed to the end of the
+    plan even after it pays, since their odds are part of that chance.
+    """
+    week, inbox, state, due = timedelta(days=7), defaultdict(list), {}, []
+    for r in records:
+        rng = roll(r["payment_id"])
+        state[r["payment_id"]] = {"r": r, "rng": rng, "organic": rng.random() < r["organic_p"], "won": 0,
+                                  "fired": [], "late": [], "miss": 1 - r["organic_p"], "stop": False}
+        due += [(at, r["payment_id"], i, odds) for i, (at, odds) in enumerate(attempts(r))]
+    for at, pid, i, odds in sorted(due):
+        c = state[pid]
+        r, contact = c["r"], c["r"]["chosen_action"] in CONTACT_ACTIONS
+        if c["stop"]:
+            continue
+        others = sum(who != pid and at - t <= week for t, who in inbox[r["customer_id"]])
+        own = sum(at - t <= week for t in c["fired"] + c["late"]) if contact else 0
+        dead = r["stop_reason"] == "channel_dead_letter" and r["stopped_at_attempt"] == i + 1
+        if dead or (contact and others + own >= MAX_CONTACTS_PER_CUSTOMER_WEEK):
+            c["stop"] = True
+            continue
+        p = min(0.97, odds * FATIGUE_DECAY ** (others + len(c["fired"]) + len(c["late"])))
+        c["miss"] *= 1 - p
+        if c["won"]:
+            c["late"].append(at)
+            continue
+        c["fired"].append(at)
+        if contact:
+            inbox[r["customer_id"]].append((at, pid))
+        if not c["organic"] and c["rng"].random() < p:
+            c["won"] = len(c["fired"])
+    return state
 
 
-adaptive, fixed = rows(PUBLISHED), rows(fixed_run)
+ODDS = {}
+
+
+def attempts(r):
+    """(when, chance of working before fatigue) for each planned attempt."""
+    key = r["run_id"], r["payment_id"]
+    if key not in ODDS:
+        failed = datetime.fromisoformat(r["failed_at"])
+        ODDS[key] = [(at, outcomes.attempt_odds(r["true_cause"], r["chosen_action"], 0, at, failed, r["failure_reason"]))
+                     for at in (datetime.fromisoformat(s["at"]) for s in json.loads(r["schedule"]))]
+    return ODDS[key]
+
+
+def true_odds(records, runs=120):
+    """P(recovered) for each payment, averaged over many replays of the batch."""
+    exact = replay(records, lambda pid: random.Random(f"{RunConfig().seed + 777}:{pid}"))
+    for r in records:
+        c = exact[r["payment_id"]]
+        assert (len(c["fired"]), int(c["organic"] or c["won"] > 0)) == (r["attempts_fired"], r["recovered"]), \
+            f"replay disagrees with the engine on {r['payment_id']}"
+    total = defaultdict(float)
+    for k in range(runs):
+        for pid, c in replay(records, lambda pid: random.Random(f"replay:{k}:{pid}")).items():
+            total[pid] += 1 - c["miss"]
+    return {pid: t / runs for pid, t in total.items()}
+
+
+adaptive, fixed = [dict(r) for r in rows(PUBLISHED)], [dict(r) for r in rows(fixed_run)]
+odds_a, odds_f = true_odds(adaptive), true_odds(fixed)
 whys, drift = [], {}
 payments = []
 for a, f in zip(adaptive, fixed):
@@ -96,18 +152,11 @@ for a, f in zip(adaptive, fixed):
         "alts": [[k, v["tau"], v["attempts"], round(v["delta_ev_paise"])] for k, v in alts.items()],
         "blocked": a["block_reason"], "plan": plan, "sent": a["attempts_fired"], "stopped": a["stop_reason"],
         "recovered": a["recovered"], "used": a["attempts_used"], "via": a["via_action"],
-        "p0": round(a["organic_p"], 5), "pa": round(true_odds(a), 5), "pf": round(true_odds(f), 5)})
+        "p0": round(a["organic_p"], 5), "pa": round(odds_a[a["payment_id"]], 5), "pf": round(odds_f[a["payment_id"]], 5)})
 worst = max(float(np.abs(model.tau([f for f, _ in v], k) - np.array([t for _, t in v])).max()) for k, v in drift.items())
 assert worst < 0.001, f"model no longer matches the recorded decisions: {worst}"
 
-# ------------------------------------------------- weekly cap across payments
-sends = {}
-for r in adaptive:
-    if r["chosen_action"] in CONTACT_ACTIONS:
-        for s in json.loads(r["schedule"])[:r["attempts_fired"]]:
-            sends.setdefault(r["customer_id"], []).append(datetime.fromisoformat(s["at"]))
-over = sum(any(sum(0 <= (t - u).total_seconds() < 7 * 86400 for u in ts) > 3 for t in ts) for ts in sends.values())
-
+assert summary["adaptive"]["customers_over_weekly_cap"] == summary["fixed"]["customers_over_weekly_cap"] == 0
 scored = [r for r in adaptive if r["tau_hat"] is not None]
 deciles = evaluation.decile_table(
     np.array([r["recovered"] for r in scored], float),
@@ -125,11 +174,11 @@ results = {"adaptive": {k: summary["adaptive"][k] for k in keep}, "fixed": {k: s
            "deciles": deciles,
            "rct": {k: rct[k] for k in ("n_total", "n_test", "true_ate")} | {"models": [
                {"label": m["label"], "u10": m["uplift_at_10"], "corr": m.get("corr_with_true_tau")} for m in rct["models"]]},
-           "cap": {"customers": len(sends), "over": over},
            "caveats": {
                "silent": {"all": len(silent), "oneOff": sum(not r["is_subscription"] for r in silent)},
-               "late": {"afterPaying": sum(r["attempts_fired"] - r["attempts_used"] for r in messaged if r["via_action"]),
-                        "toSelfPayers": sum(r["attempts_fired"] for r in messaged if not r["via_action"])}}}
+               "capped": summary["adaptive"]["stopped_plans"]["contact_cap"],
+               "customers": summary["adaptive"]["customers_contacted"],
+               "toSelfPayers": sum(r["attempts_fired"] for r in messaged if not r["via_action"])}}
 
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -153,4 +202,6 @@ joblib.dump({"model": model, "plans": [
 con.close()
 os.chdir(ROOT)
 shutil.rmtree(work, ignore_errors=True)
-print(f"ok: {len(payments)} payments, model drift {worst:.6f}, {over} of {len(sends)} customers over the weekly cap")
+value = {k: sum((p[k] - p["p0"]) * p["amount"] for p in payments if p["arm"] == "treated") / 100 for k in ("pa", "pf")}
+print(f"ok: {len(payments)} payments, model drift {worst:.6f}, value with luck removed: "
+      f"Rs {value['pa']:,.0f} by cause, Rs {value['pf']:,.0f} fixed")

@@ -27,7 +27,7 @@ export default function Proof({results, ...loading}) {
           </table>
         </div>
         <p className="proof-note">
-          In points of recovery rate. The ends line up: {points(groups[0].mean_score)} predicted and {points(groups[0].observed_uplift)} measured
+          In points of recovery rate. The two ends are far apart, as they should be: {points(groups[0].mean_score)} predicted and {points(groups[0].observed_uplift)} measured
           at the top, {points(groups[9].mean_score)} and {points(groups[9].observed_uplift)} at the bottom. The middle is noisy, because
           each group has only {Math.min(...groups.map(g => g.n_control))} to {Math.max(...groups.map(g => g.n_control))} payments left alone.
         </p>

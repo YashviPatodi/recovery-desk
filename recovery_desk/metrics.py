@@ -11,15 +11,30 @@ large tickets and the normal approximation understates the interval badly.
 from __future__ import annotations
 import json
 import random
+from collections import defaultdict
+from datetime import datetime, timedelta
 from statistics import mean
 
 from . import db
-from .config import CONTACT_ACTIONS
+from .config import CONTACT_ACTIONS, MAX_CONTACTS_PER_CUSTOMER_WEEK
 
 
 def _arm_rows(con, run_id: str, arm: str):
     return db.rows(con, "SELECT * FROM outcomes WHERE run_id=? AND arm=?",
                    (run_id, arm))
+
+
+def weekly_cap(con, run_id: str) -> tuple[int, int]:
+    """(customers contacted, customers who got more than the cap in any seven
+    days), counted from what was sent rather than from what the gate decided.
+    A gate cannot be the evidence that the gate works."""
+    sent = defaultdict(list)
+    for r in db.rows(con, "SELECT customer_id, ts FROM contacts WHERE run_id=?"
+                          " ORDER BY ts", (run_id,)):
+        sent[r["customer_id"]].append(datetime.fromisoformat(r["ts"]))
+    cap, week = MAX_CONTACTS_PER_CUSTOMER_WEEK, timedelta(days=7)
+    return len(sent), sum(any(later - first < week for first, later in
+                              zip(ts, ts[cap:])) for ts in sent.values())
 
 
 def summarise(con, run_id: str, n_boot: int = 2000, seed: int = 7) -> dict:
@@ -94,6 +109,10 @@ def summarise(con, run_id: str, n_boot: int = 2000, seed: int = 7) -> dict:
     attempts_total = db.one(con, "SELECT COALESCE(SUM(attempts_used),0) n FROM"
                                  " outcomes WHERE run_id=? AND arm='treated'",
                             (run_id,))["n"]
+    stopped = {r["stop_reason"]: r["n"] for r in db.rows(
+        con, "SELECT stop_reason, COUNT(*) n FROM decisions WHERE run_id=? AND"
+             " stop_reason IS NOT NULL GROUP BY stop_reason", (run_id,))}
+    contacted, over_cap = weekly_cap(con, run_id)
     run = db.one(con, "SELECT halted, halt_reason FROM runs WHERE run_id=?", (run_id,))
 
     cause_acc = learner = None
@@ -121,6 +140,8 @@ def summarise(con, run_id: str, n_boot: int = 2000, seed: int = 7) -> dict:
         "contacts_per_recovery": (contacts / n_recovered_treated) if n_recovered_treated else None,
         "rupees_per_contact": (incremental / contacts) if contacts else None,
         "blocked_actions": blocked, "block_reasons": block_reasons,
+        "stopped_plans": stopped, "customers_contacted": contacted,
+        "customers_over_weekly_cap": over_cap,
         "exceptions": exceptions, "action_mix": action_mix,
         "cause_accuracy_batch": cause_acc,
         "attempts_total": int(attempts_total),
@@ -167,6 +188,9 @@ def format_report(s: dict) -> str:
     rpm = s['rupees_per_contact']
     A(f"  incremental/contact {r(rpm)}" if rpm else "  incremental/contact n/a")
     A(f"  blocked by gates   {s['blocked_actions']}  {s['block_reasons']}")
+    A(f"  plans cut short    {sum(s['stopped_plans'].values())}  {s['stopped_plans']}")
+    A(f"  over weekly cap    {s['customers_over_weekly_cap']} of "
+      f"{s['customers_contacted']} customers contacted")
     A(f"  dead-lettered      {s['dead_lettered']}")
     A(f"  exceptions         {s['exceptions']}")
     ca = s['cause_accuracy_batch']

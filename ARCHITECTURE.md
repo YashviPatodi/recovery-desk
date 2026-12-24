@@ -104,7 +104,7 @@ is itself measurable.
 
 ### `NONE` is an action
 
-Scored alongside every other option; wins on roughly one treated payment in seven.
+Scored alongside every other option; wins on about one treated payment in sixteen.
 A recovery agent that always acts is not an agent, it is a mailing list.
 
 ### Costs are charged per attempt, not per decision
@@ -124,8 +124,16 @@ constraint still refuses.
 ### Gate evaluations logged on pass and on block
 
 A blocked action is evidence the constraints are real, so blocked counts are a
-headline (183 per batch: 123 quiet hours, 60 opt-outs) rather than something
-swallowed.
+headline (23 opt-outs before anything is sent, then 115 plans cut short by the
+weekly message limit) rather than something swallowed.
+
+### The batch plays in time order, not payment by payment
+
+A customer with three failed payments has one inbox. Processing payments one at a
+time meant each was checked against a contact count taken before anything had been
+sent. `runner._play` sorts every attempt in the batch by when it is due, so the
+gate sees every message already sent. Each payment has its own random stream, so
+the order cannot change anyone's luck.
 
 ### Circuit breaker at batch level, not just message level
 
@@ -159,7 +167,7 @@ The gate was therefore rejecting attempts that would never have run at night,
 and it bit hardest on the highest-uplift population (`CUSTOMER_FIXABLE` cases
 wanting a contact rather than a silent retry). The symptom was a non-monotone
 top decile: predicted +0.37, observed +0.10. After the fix, quiet-hour blocks
-went 123 -> 0, the top decile reads +0.37, and AUUC went 13.9 -> 23.7.
+went 123 -> 0, the top decile read +0.37, and AUUC went 13.9 -> 23.7.
 
 **Runs were not reproducible.** The `contacts` table accumulated across runs, so
 a second run with the same seed saw different fatigue counts and diverged.

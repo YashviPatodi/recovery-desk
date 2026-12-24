@@ -17,21 +17,27 @@ decision engine, tested against this one.
 
 ```
   THE HEADLINE
-  incremental        Rs 300,688   95% CI [Rs 141,437, Rs 437,539]
-  lift               +21.79 pp    95% CI [+17.51, +25.91]
+  incremental        Rs 407,513   95% CI [Rs 312,437, Rs 500,837]
+  lift               +23.61 pp    95% CI [+19.54, +27.87]
 
   FOR CONTRAST, the number everyone else reports
-  gross recovered    Rs 596,745  (38.1% of treated payments)
-  of which counterfactual (would have recovered anyway): Rs 296,057
-  control arm        16.3% recovered with no contact
+  gross recovered    Rs 583,172  (37.5% of treated payments)
+  of which counterfactual (would have recovered anyway): Rs 175,658
+  control arm        13.9% recovered with no contact
 ```
 
-Over 2,000 failed payments worth ₹15.2L, the agent recovered **₹3.01L more than
-a randomised control arm that received no intervention at all** - using 1,596
-customer contacts, with 0 policy violations.
+Of 2,000 failed payments, the agent handled 1,582, worth ₹15.2L. It recovered
+**₹4.08L more than a randomised control arm that received no intervention at
+all**, using 1,166 customer messages. No customer got more than three in any
+seven days, counted from what was sent rather than from what the gate decided.
 
-**The gross number is ₹5.97L, and that number is not the achievement.** ₹2.96L
-of it would have recovered on its own. Reporting gross recovery as if the agent
+**This run was a lucky one.** The control arm happened to pay less than usual.
+Because the world here is simulated, luck can be averaged out, and then the agent
+is worth **₹3.28L**, against ₹1.66L for a fixed schedule. Quote that figure if you
+quote one. `site/scripts/export_data.py` computes it.
+
+**The gross number is ₹5.83L, and that number is not the achievement.** An
+estimated ₹1.76L of it would have recovered on its own. Reporting gross recovery as if the agent
 caused it is the standard error in this category - Razorpay, Stripe, Butter,
 Gravy and Churnkey all publish gross figures - and the control arm exists to
 make that error impossible here.
@@ -116,13 +122,14 @@ EV(a) = τ(x, a) · amount − cost(a) · attempts(a) − annoyance(a) · attemp
 ```
 
 Take the best action; if nothing scores above zero, **do nothing** - which wins
-on roughly one treated payment in seven. Then, because contacts are scarce, allocate the batch
+on 98 of 1,582 treated payments, about one in sixteen: dead ends, and customers
+who opted out. Then, because contacts are scarce, allocate the batch
 greedily by **EV per rupee of cost**, which is the fractional-knapsack solution.
 
 ### 2. It restrains itself, and shows the restraint
 
 Six gates evaluated before any action fires - opt-out, hard-decline stop, max
-attempts, contact frequency, quiet hours, merchant daily cap - plus stopping
+attempts, contact frequency across all of a customer's payments, quiet hours, merchant daily cap - plus stopping
 rules and a batch-level circuit breaker. **Every gate evaluation is logged
 whether it passes or blocks**, so blocked counts are a reported headline rather
 than a hidden detail.
@@ -163,27 +170,30 @@ The observation this acts on: **when to retry is a function of why it failed.**
 | Mandate expired | Needs a human | morning, then one reminder |
 | Hard decline | Never | **no attempts at all** |
 
-Head to head on the same corpus, same seed, same everything else:
+Head to head on the same corpus, same seed, same method (the model is
+retrained for each schedule, so the actions it picks differ too):
 
-| Schedule | Incremental | 95% CI | Contacts | Per contact |
-|---|---|---|---|---|
-| **Adaptive (cause-conditional)** | **₹300,688** | ₹141k – ₹438k | 1,596 | ₹188 |
-| Fixed T+3 (Razorpay's documented policy) | ₹173,506 | ₹16k – ₹316k | 1,845 | ₹94 |
+| Schedule | Incremental | 95% CI | Luck removed | Contacts | Per contact |
+|---|---|---|---|---|---|
+| **Adaptive (cause-conditional)** | **₹407,513** | ₹312k – ₹501k | **₹327,930** | 1,166 | ₹349 |
+| Fixed T+3 (Razorpay's documented policy) | ₹249,788 | ₹157k – ₹338k | ₹166,240 | 1,297 | ₹193 |
 
 ```
 python tasks.py run       # adaptive
 python tasks.py baseline  # fixed T+3
 ```
 
-**1.7× the incremental recovery, using fewer contacts.** The gain is timing, not
-volume: adaptive earns ₹188 per contact against ₹94. Retrying an issuer blip a
+**1.6× the incremental recovery in this run, and 2.0× with luck removed, using
+fewer contacts.** The gain is timing, not volume: adaptive earns ₹349 per contact
+against ₹193. It is not better everywhere: for lapsed mandates the fixed schedule's
+three tries usually beat the adaptive plan's two. Retrying an issuer blip a
 full day later misses the window; retrying an unfunded account at T+1 and T+2
 spends three attempts on an empty balance.
 
 There is a second switch, `--no-timing`, and it is worth being precise about
 what it does. It turns off the timing model inside the *outcome simulator*, not
 inside the policy, so every attempt then succeeds at full strength no matter
-when it was sent. The headline rises to ₹387,829 - which measures how generous
+when it was sent. The headline rises to ₹458,366 - which measures how generous
 the simulator has become, not how good the policy is. That is exactly why the
 comparison above holds the timing model on for both arms. Adaptive versus fixed
 under identical assumptions is the only comparison that means anything.
@@ -193,7 +203,8 @@ under identical assumptions is the only comparison that means anything.
 Optimizer decides routing, subscription retries run on their cron, Failed
 Payment Recovery sends links - and nothing coordinates them. The same customer
 can be retried *and* messaged with no shared answer to "how many times have we
-touched this person this week?" Every action here draws from one contact ledger.
+touched this person this week?" Every action here draws from one contact ledger, and attempts
+are played in time order across the whole batch, so the answer is always current.
 
 *Based on public documentation. Internal systems may do more than the docs show.*
 
@@ -204,7 +215,8 @@ touched this person this week?" Every action here draws from one contact ledger.
 It is, and that is stated before anyone has to ask. The uplift matrix in
 `outcomes.py` is an assumption - no public payments-recovery dataset exists.
 
-So the **method** is validated separately, on data nobody here invented:
+So the **method** is validated separately, on a simulated trial where the
+true answer is known:
 
 ```
   model                       AUUC    Qini    u@10%   corr(true τ)
@@ -253,8 +265,8 @@ python tasks.py learners          # S vs T vs X, and where each breaks
 python tasks.py schedules         # adaptive vs fixed timing, side by side
 python tasks.py serve             # dashboard at localhost:8000
 python tasks.py --list            # all targets
-python tasks.py test              # 55 fast tests
-python tasks.py test-all          # 59, including slow reproducibility runs
+python tasks.py test              # 72 fast tests
+python tasks.py test-all          # 76, including slow reproducibility runs
 
 python -m recovery_desk.cli trace pay_b7000002    # full audit trail, one payment
 python -m recovery_desk.cli run --llm             # LLM cause fallback
@@ -267,7 +279,19 @@ python -m recovery_desk.cli run --no-timing       # ablate the timing assumption
 
 ---
 
-## Four defects found, and how
+## Five defects found, and how
+
+**The weekly message limit only worked within one payment.** Contacts were counted
+once, before anything had been sent, so a customer with several failed payments
+got a full plan for each: 103 of 355 customers were sent more than three messages
+in a week, while this README claimed zero violations. Contacts were also stamped
+with the time the script ran, so the merchant's daily cap could never fire, and a
+plan carried on after the customer had paid. The whole batch now plays in time
+order, messages stop once a payment comes back, and the report counts violations
+from the sent messages. Messages fell from 1,596 to 1,166. The restraint has a
+price: with luck removed the agent went from ₹381,155 to ₹327,930. The circuit
+breaker had a related hole: it was only checked after a successful send, so a
+completely dead channel would never have tripped it.
 
 **The executor sent once while the cost model charged for three.** The plan, the
 price and the ledger disagreed - 544 WhatsApp decisions, 544 outbox rows, but a
@@ -303,7 +327,7 @@ hardest on exactly the highest-uplift payments (`CUSTOMER_FIXABLE` cases wanting
 a WhatsApp), because those are the ones that need a contact rather than a silent
 retry. Symptom: the top decile showed **+0.10** observed uplift against a
 predicted **+0.37**, while every middle decile beat it. After the fix, quiet-hour
-blocks went 123 → 0 and the top decile reads **+0.37**. AUUC 13.9 → 23.7.
+blocks went 123 → 0 and the top decile read **+0.37**. AUUC 13.9 → 23.7.
 
 **2. Runs were not reproducible.** The `contacts` table accumulated across runs,
 so a second run with the same seed saw different fatigue counts and made
@@ -335,6 +359,11 @@ Stated plainly, because the alternative is being asked about them.
   batch. Production would read an unscoped rolling contact history; the scope
   is what makes an experiment an experiment, and
   `tests/test_reproducibility.py` pins it.
+- **Messages can still reach people who pay on their own.** The simulator does not
+  say when an unprompted payment happens, so the plan carries on: 202 of the 1,166
+  messages. They count towards every cap.
+- **Silent retries are optimistic.** 530 of the 821 were on one-off payments, which
+  in practice usually need the customer to approve again.
 - **Single-touch per payment.** Multi-touch sequencing across days is a
   contextual-bandit problem and is out of scope; the scheduler runs a sequence
   within one action, not a policy across actions.
@@ -365,7 +394,7 @@ recovery_desk/
   validate.py        the answer to "your data is synthetic"
   api.py             read-only JSON API
   dashboard/         single-page operator view
-tests/               69 tests: gates, idempotency, policy, uplift, evaluation,
+tests/               76 tests: gates, contact limits, idempotency, policy, uplift, evaluation,
                      timing, validation, reproducibility, migration, live API
 ```
 
