@@ -74,7 +74,7 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
 .split > div { flex: 1 1 0; min-width: 0; padding: 22px 24px 60px; display: grid; gap: 4px; align-content: start; }
 .split b { font-size: clamp(1.5rem, 4.4vw, 3.5rem); line-height: 1; } .split .anyway { background: var(--grey); } .split .caused { background: var(--blue); color: #fff; }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 32px; margin: 36px 0 0; }
-.facts dt { font-weight: 600; } .facts dd { font-size: 1.625rem; line-height: 1.15; padding-block: 4px; } .facts p { margin: 0; color: var(--quiet); }
+.facts dt { font-weight: 600; } .facts dd { font-size: 1.625rem; line-height: 1.15; padding-block: 4px; } .facts .fact-note { font: inherit; letter-spacing: 0; font-size: 1rem; line-height: 1.45; padding: 0; color: var(--quiet); }
 .rerun { margin-top: 72px; border-top: 2px solid var(--ink); padding-top: 32px; }
 .rerun-head { display: grid; grid-template-columns: minmax(0, 38em) auto; justify-content: space-between; gap: 20px 40px; align-items: end; margin-bottom: 28px; }
 .rerun-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -93,6 +93,7 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
 .timing-note { font-size: 1.125rem; margin-block: 24px 28px; }
 .lanes { position: relative; }
 .lane { --tone: var(--blue); margin-bottom: 28px; } .lane.fixed { --tone: #77727f; }
+.lane h3 span { margin-left: 10px; font-weight: 500; color: var(--quiet); }
 .lane h3 { font-size: 1rem; font-weight: 700; margin: 0 0 8px; }
 .lane-track { position: relative; height: 56px; margin-inline: 0 24px; } .lane-track::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 2px solid var(--tone); }
 .lane-track span { position: absolute; top: 50%; translate: -50% -50%; border-radius: 50%; background: var(--tone); border: 2px solid var(--pale); transition: left .3s, width .3s, height .3s; }
@@ -125,6 +126,10 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
 .trial { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 28px 64px; margin-top: 72px; border-top: 1.5px solid #ffffff4d; padding-top: 32px; }
 .trial dl { margin: 0; display: grid; gap: 14px; } .trial dd { margin: 4px 0 0; display: flex; align-items: center; gap: 12px; } .trial dd i { height: 14px; background: #8f8a9c; min-width: 2px; } .trial .ours dd i { background: var(--yellow); } .trial .ours dt { font-weight: 700; }
 
+.band.ink :focus-visible { outline-color: var(--yellow); }
+.controls button, .timing-controls button { min-width: 24px; min-height: 24px; }
+.case-note { font-size: .9375rem; color: var(--quiet); margin: 0 0 16px; }
+.phone-verdict { display: none; }
 .limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 48px; margin: 0; } .limits dt { font-weight: 700; font-size: 1.125rem; margin-bottom: 6px; } .limits dd { margin: 0; line-height: 1.5; color: var(--quiet); }
 .limits-links { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 44px 0 0; }
 .footer { background: var(--yellow); color: var(--ink); padding-block: 28px; } .footer a { color: var(--ink); }
@@ -132,6 +137,8 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
 @media (max-width: 900px) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'copy' 'slip' 'form'; grid-template-rows: none; }
   .slip-paper, .case-holder { position: static; }
+  .phone-verdict { all: unset; box-sizing: border-box; cursor: pointer; position: fixed; z-index: 5; inset: auto 0 0; display: flex; justify-content: space-between; gap: 12px; background: #fff; color: var(--ink); border-top: 2px solid var(--ink); padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); font-variant-numeric: tabular-nums; }
+  .phone-verdict b { color: var(--blue); } .phone-verdict:focus-visible { outline: 3px solid var(--blue); outline-offset: -4px; }
   .priced, .ledger, .trial, .rerun-head { grid-template-columns: minmax(0, 1fr); }
   .facts, .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .timing-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } .timing-controls > * { min-width: 0; max-width: 100%; } .timing-controls .chips { grid-column: 1 / -1; }
@@ -141,8 +148,11 @@ button:focus-visible, summary:focus-visible, .deciles-scroll:focus-visible { out
   .more-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .slip-paper { padding-inline: 20px; } .split > div { padding: 16px 14px 36px; }
   .options li { grid-template-columns: minmax(0, 1fr) auto; } .option-bar { grid-column: 1 / -1; grid-row: 2; }
-  .facts dd { font-size: 1.25rem; }
+  .facts dd { font-size: 1.25rem; } .facts .fact-note { font-size: .9375rem; }
+  .lane-track span { opacity: .75; scale: .7; }
   .lane-axis span:nth-child(even) { display: none; }
   .rows button { grid-template-columns: 4.6em minmax(0, 1fr) auto; gap: 10px; padding-inline: 8px; }
   .trail > li { padding-left: 0; } .trail > li > b { position: static; display: block; } .case { padding: 18px; }
 }
+@media (max-width: 400px) { .timing-controls, .more-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

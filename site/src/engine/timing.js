@@ -83,6 +83,10 @@ function hoursSinceRefresh(when) {
   return null;
 }
 
+/** Chance that a plan brings the payment back, as outcomes.py works it out. `effect` is one perfectly timed attempt. */
+export const planChance = (plan, effect, cause, failed, reason) =>
+  1 - plan.reduce((miss, step, i) => miss * (1 - effect * 0.72 ** i * timingMultiplier(cause, step.at, failed, reason)), 1);
+
 /** The simulator's assumption: how much of an action's effect is left at a given time. */
 export function timingMultiplier(cause, when, failed, reason = '') {
   const hours = Math.max(0, (when - failed) / HOUR);

@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Text} from '@astryxdesign/core/Text';
 import {rerun, trueValue} from '../engine/experiment.js';
@@ -33,6 +33,7 @@ function Strip({name, tone, values, truth, recorded, tallest}) {
 function Rerun({payments, results}) {
   const [runs, setRuns] = useState({pa: [], pf: []});
   const truth = useMemo(() => ({pa: trueValue(payments, 'pa'), pf: trueValue(payments, 'pf')}), [payments]);
+  const first = useRef(null);
   const count = runs.pa.length;
   const add = times => setRuns(old => {
     const next = {pa: [...old.pa], pf: [...old.pf]};
@@ -56,13 +57,13 @@ function Rerun({payments, results}) {
           <h3 className="subtitle">Was it luck? Run it again.</h3>
           <Text as="p">
             Each rerun rolls the dice afresh for all 2,000 payments, once with the agent&rsquo;s timing and once with a fixed retry
-            on days 1, 2 and 3, the schedule Razorpay documents for subscriptions.
+            on days 1, 2 and 3, the schedule Razorpay documents for subscriptions. The model was retrained for each, so the actions differ as well as the timing.
           </Text>
         </div>
-        <div className="rerun-buttons">
+        <div className="rerun-buttons" ref={first}>
           <Button label="Rerun once" variant="primary" onClick={() => add(1)} isDisabled={count >= LIMIT} />
           <Button label="Rerun 100 times" onClick={() => add(100)} isDisabled={count >= LIMIT} />
-          {count > 0 && <Button label="Clear" variant="ghost" onClick={() => setRuns({pa: [], pf: []})} />}
+          {count > 0 && <Button label="Clear" variant="ghost" onClick={() => { setRuns({pa: [], pf: []}); first.current?.querySelector('button')?.focus(); }} />}
         </div>
       </div>
       <Strip name="Timed by cause" tone="caused" values={runs.pa} truth={truth.pa} recorded={results.adaptive.incremental_rupees} tallest={tallest} />
@@ -81,18 +82,18 @@ function Rerun({payments, results}) {
 export default function Result({results, batch, ...loading}) {
   const a = results?.adaptive;
   return (
-    <Section id="result" title="It collected ₹5.97 lakh. It caused half of that."
-      lede="Before scoring anything, one payment in five was set aside at random and left alone. What those customers paid anyway is the baseline, and only the money above it counts.">
+    <Section id="result" title="It collected ₹5.97 lakh. It claims only half."
+      lede="Before any payment was scored, about one in five was picked at random and left alone. What those customers paid anyway is the baseline, and the agent takes credit only for the money above it.">
       {!a || !batch ? <Waiting what="The results" {...loading} /> : <>
-        <div className="split" role="img" aria-label={`${rupees(a.gross_recovered_rupees)} collected: ${rupees(a.counterfactual_rupees)} would have come back anyway, ${rupees(a.incremental_rupees)} was caused by the agent`}>
-          <div className="anyway" style={{flexGrow: a.counterfactual_rupees}}><b>{rupees(a.counterfactual_rupees)}</b><span>would have come back anyway</span></div>
-          <div className="caused" style={{flexGrow: a.incremental_rupees}}><b>{rupees(a.incremental_rupees)}</b><span>caused by the agent</span></div>
+        <div className="split" role="img" aria-label={`${rupees(a.gross_recovered_rupees)} collected: ${rupees(a.counterfactual_rupees)} expected anyway, ${rupees(a.incremental_rupees)} credited to the agent`}>
+          <div className="anyway" style={{flexGrow: a.counterfactual_rupees}}><b>{rupees(a.counterfactual_rupees)}</b><span>expected anyway, judging by the group left alone</span></div>
+          <div className="caused" style={{flexGrow: a.incremental_rupees}}><b>{rupees(a.incremental_rupees)}</b><span>credited to the agent</span></div>
         </div>
         <dl className="facts">
-          <div><dt>Left alone</dt><dd>{pct(a.control_recovery_rate)}</dd><p>of {n(a.n_control)} payments came back</p></div>
-          <div><dt>Handled by the agent</dt><dd>{pct(a.treated_recovery_rate)}</dd><p>of {n(a.n_treated)} payments came back</p></div>
-          <div><dt>95% range</dt><dd>{rupees(a.incremental_ci_rupees[0])} to {rupees(a.incremental_ci_rupees[1])}</dd><p>wide, because a few large payments dominate</p></div>
-          <div><dt>Messages sent</dt><dd>{n(a.contacts_sent)}</dd><p>against {n(results.fixed.contacts_sent)} on the fixed schedule</p></div>
+          <div><dt>Left alone</dt><dd>{pct(a.control_recovery_rate)}</dd><dd className="fact-note">of {n(a.n_control)} payments came back</dd></div>
+          <div><dt>Handled by the agent</dt><dd>{pct(a.treated_recovery_rate)}</dd><dd className="fact-note">of {n(a.n_treated)} payments came back</dd></div>
+          <div><dt>95% range</dt><dd>{rupees(a.incremental_ci_rupees[0])} to {rupees(a.incremental_ci_rupees[1])}</dd><dd className="fact-note">for the agent’s share. Wide, because the group left alone is small</dd></div>
+          <div><dt>Messages sent</dt><dd>{n(a.contacts_sent)}</dd><dd className="fact-note">against {n(results.fixed.contacts_sent)} on the fixed schedule</dd></div>
         </dl>
         <Rerun payments={batch.payments} results={results} />
       </>}

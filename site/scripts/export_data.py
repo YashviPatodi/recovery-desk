@@ -115,6 +115,8 @@ deciles = evaluation.decile_table(
     np.array([r["tau_hat"] for r in scored], float), bins=10)
 rct = validate.run()
 
+silent = [r for r in adaptive if r["chosen_action"] == "RETRY_SAME_RAIL"]
+messaged = [r for r in adaptive if r["chosen_action"] in CONTACT_ACTIONS and r["recovered"]]
 keep = ("n_treated", "n_control", "treated_recovery_rate", "control_recovery_rate", "lift_pp", "lift_ci_pp",
         "treated_failed_volume_rupees", "gross_recovered_rupees", "counterfactual_rupees", "incremental_rupees",
         "incremental_ci_rupees", "contacts_sent", "actions_executed", "block_reasons", "action_mix",
@@ -123,7 +125,11 @@ results = {"adaptive": {k: summary["adaptive"][k] for k in keep}, "fixed": {k: s
            "deciles": deciles,
            "rct": {k: rct[k] for k in ("n_total", "n_test", "true_ate")} | {"models": [
                {"label": m["label"], "u10": m["uplift_at_10"], "corr": m.get("corr_with_true_tau")} for m in rct["models"]]},
-           "cap": {"customers": len(sends), "over": over}}
+           "cap": {"customers": len(sends), "over": over},
+           "caveats": {
+               "silent": {"all": len(silent), "oneOff": sum(not r["is_subscription"] for r in silent)},
+               "late": {"afterPaying": sum(r["attempts_fired"] - r["attempts_used"] for r in messaged if r["via_action"]),
+                        "toSelfPayers": sum(r["attempts_fired"] for r in messaged if not r["via_action"])}}}
 
 OUT.mkdir(parents=True, exist_ok=True)
 

@@ -3,7 +3,7 @@ import {expect, test} from 'vitest';
 import {classify} from '../src/engine/diagnose.js';
 import {decide} from '../src/engine/decide.js';
 import {incremental, mulberry, rerun, trueValue} from '../src/engine/experiment.js';
-import {formatTime, parseTime, timingMultiplier} from '../src/engine/timing.js';
+import {formatTime, parseTime, planChance, schedule, timingMultiplier} from '../src/engine/timing.js';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const model = read('../public/data/model.json');
@@ -70,5 +70,24 @@ test('the desk prices recorded payments the way the recorded run did', () => {
       expect(Math.abs(option.tau - tau)).toBeLessThan(0.0002);
       expect(option.attempts).toBe(Math.max(1, attempts));
     }
+  }
+});
+
+test('success by cause matches Python, including autopay, where the fixed schedule wins', () => {
+  // Averages over every hour of 1 to 28 August 2026, computed with recovery_desk/timing.py and outcomes.py.
+  for (const [cause, reason, effect, message, byCause, fixed] of [
+    ['ISSUER_TRANSIENT', '', 0.34, false, 0.466, 0.018], ['CUSTOMER_FIXABLE', 'insufficient funds', 0.29, true, 0.38, 0.155],
+    ['CUSTOMER_FIXABLE', 'otp', 0.29, true, 0.392, 0.255], ['MANDATE_LIMIT', 'mandate', 0.31, true, 0.333, 0.415],
+  ]) {
+    const mean = adaptive => {
+      let sum = 0;
+      for (let hour = 0; hour < 28 * 24; hour += 1) {
+        const failed = parseTime('2026-08-01T00:30') + hour * 3_600_000;
+        sum += planChance(schedule(cause, failed, {adaptive, customerVisible: message, reason}), effect, cause, failed, reason);
+      }
+      return sum / (28 * 24);
+    };
+    expect(Math.abs(mean(true) - byCause)).toBeLessThan(0.001);
+    expect(Math.abs(mean(false) - fixed)).toBeLessThan(0.001);
   }
 });

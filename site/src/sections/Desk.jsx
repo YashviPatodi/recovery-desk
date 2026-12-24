@@ -1,4 +1,4 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
@@ -8,7 +8,7 @@ import {Slider} from '@astryxdesign/core/Slider';
 import {Switch} from '@astryxdesign/core/Switch';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {classify} from '../engine/diagnose.js';
-import {CONTACT_ACTIONS, NONE, decide} from '../engine/decide.js';
+import {CONTACT_ACTIONS, NONE, WEEKLY_CAP, decide} from '../engine/decide.js';
 import {formatTime, hourOf, parseTime} from '../engine/timing.js';
 import {ACTION, BLOCK, CAUSE, GATE, hourLabel, mid, pct, plural, points, rupees, rupeesExact, when, why} from '../words.js';
 import {Waiting} from './Shared.jsx';
@@ -79,12 +79,37 @@ function Slip({payment, reading, result}) {
         <div className="total"><dt>Worth</dt><dd>{rupeesExact(chosen.ev / 100)}</dd></div>
       </dl>
       {result.breakEven > 1 && <p className="slip-note">Stops paying for itself at about {rupees(result.breakEven)}.</p>}
+      {contact && payment.priorContacts + chosen.attempts > WEEKLY_CAP && (
+        <p className="slip-note">Priced for {chosen.attempts}, but only {WEEKLY_CAP - payment.priorContacts} can go before the weekly limit stops it.</p>
+      )}
       {chosen.plan.length > 0 && (
         <ol className="slip-plan" aria-label="When it would act">
           {chosen.plan.map(step => <li key={step.at + step.why}><b>{when(step.at)}</b> {why(step.why)}</li>)}
         </ol>
       )}
     </div>
+  );
+}
+
+/** On a phone the slip scrolls away while the controls are in use, so keep the verdict in reach. */
+function PhoneVerdict({slip, result}) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const paper = slip.current?.getBoundingClientRect();
+      const desk = document.getElementById('desk')?.getBoundingClientRect();
+      setShow(Boolean(paper && desk) && (paper.top + 190 < 56 || paper.top + 190 > window.innerHeight) && desk.bottom > window.innerHeight * 0.6);
+    };
+    update();
+    window.addEventListener('scroll', update, {passive: true});
+    window.addEventListener('resize', update);
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [slip]);
+  if (!show) return null;
+  return (
+    <button type="button" className="phone-verdict" onClick={() => { slip.current.focus({preventScroll: true}); slip.current.scrollIntoView({block: 'start'}); }}>
+      <b>{ACTION[result.chosen.action]}</b><span>{rupeesExact(result.chosen.ev / 100)}</span>
+    </button>
   );
 }
 
@@ -100,7 +125,7 @@ function Options({result}) {
             <span className="option-bar" aria-hidden="true"><i className={o.ev < 0 ? 'loss' : ''} style={{width: `${(Math.abs(o.ev) / top) * 100}%`}} /></span>
             <span className="option-ev">{rupeesExact(o.ev / 100)}</span>
             <span className="option-note">
-              {o.action === NONE ? 'No cost, no change' : failedGate ? `Fails: ${mid(GATE[failedGate[0]])}`
+              {o.action === NONE ? 'No cost, no change' : failedGate ? `Stopped: ${mid(GATE[failedGate[0]][1])}`
                 : `${points(o.tau)}, costs ${rupeesExact(o.cost / 100)}${o.trust < 0.5 ? `. Tried only ${plural(o.tried, 'time')}, so the estimate is cut to ${pct(o.trust, 0)}` : ''}`}
             </span>
           </li>
@@ -112,6 +137,7 @@ function Options({result}) {
 
 export default function Desk({model, payment, onChange, failed, onRetry}) {
   const [typing, setTyping] = useState(false);
+  const slip = useRef(null);
   const set = patch => onChange({...payment, ...patch});
   const reading = useMemo(() => classify(payment.reason), [payment.reason]);
   const result = useMemo(() => model && decide(model, {...payment, cause: reading.cause}), [model, payment, reading]);
@@ -125,7 +151,7 @@ export default function Desk({model, payment, onChange, failed, onRetry}) {
         <div className="hero-copy">
           <h1 id="desk-title" className="headline">Some failed payments aren&rsquo;t worth chasing.</h1>
           <p className="hero-lede">
-            Many come back on their own, and some never will. This agent works out how much a nudge would change the odds,
+            Some come back on their own, and some never will. This agent works out how much a nudge would change the odds,
             and acts only when that is worth more than it costs. Price one yourself.
           </p>
           <div className="examples" role="group" aria-label="Examples">
@@ -174,18 +200,19 @@ export default function Desk({model, payment, onChange, failed, onRetry}) {
               <NumberInput label="Earlier failures" min={0} max={10} isIntegerOnly value={payment.priorFailures} isWheelEnabled={false} onChange={v => v != null && set({priorFailures: v})} />
               <NumberInput label="Earlier successes" min={0} max={20} isIntegerOnly value={payment.priorSuccesses} isWheelEnabled={false} onChange={v => v != null && set({priorSuccesses: v})} />
               <NumberInput label="Messages this week" min={0} max={7} isIntegerOnly value={payment.priorContacts} isWheelEnabled={false} onChange={v => v != null && set({priorContacts: v})} />
-              <DateInput label="Date it failed" value={formatTime(payment.failedAt).slice(0, 10)}
+              <DateInput label="Date it failed" width="100%" value={formatTime(payment.failedAt).slice(0, 10)}
                 onChange={date => date && set({failedAt: parseTime(date + formatTime(payment.failedAt).slice(10))})} />
             </div>
           </details>
         </form>
 
-        <div className="slip" id="slip" tabIndex={-1} aria-label="Decision">
+        <div className="slip" id="slip" ref={slip} role="region" tabIndex={-1} aria-label="Decision">
           {result ? <Slip payment={payment} reading={reading} result={result} />
             : <div className="slip-paper"><Waiting what="The model" failed={failed} onRetry={onRetry} /></div>}
         </div>
       </div>
 
+      {result && <PhoneVerdict slip={slip} result={result} />}
       {result && (
         <div className="wrap priced">
           <div>
@@ -196,7 +223,9 @@ export default function Desk({model, payment, onChange, failed, onRetry}) {
             <h2 className="subtitle">Checks before sending</h2>
             {gates ? (
               <ul className="gates">
-                {gates.checks.map(([gate, passed]) => <li key={gate} className={passed ? '' : 'failed'}><b>{passed ? 'Pass' : 'Stop'}</b> {GATE[gate]}</li>)}
+                {gates.checks.filter(([gate]) => GATE[gate]).map(([gate, passed]) => (
+                  <li key={gate} className={passed ? '' : 'failed'}><b>{passed ? 'Pass' : 'Stop'}</b>{' '}
+                    {gate === 'opt_out' && passed && payment.optedOut ? 'Opted out, but this sends no message' : GATE[gate][passed ? 0 : 1]}</li>))}
               </ul>
             ) : <p>Nothing is being sent, so there is nothing to check.</p>}
           </div>

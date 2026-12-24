@@ -27,8 +27,10 @@ export const CAUSE = {
   MANDATE_LIMIT: 'Autopay lapsed or capped', HARD_DECLINE: 'Dead end',
 };
 export const GATE = {
-  opt_out: 'Customer hasn’t opted out', hard_decline_stop: 'Not a dead end', max_attempts: 'Payment tried 3 times or fewer',
-  contact_frequency: 'Under 3 messages this week', quiet_hours: 'Not between 22:00 and 08:00', merchant_daily_cap: 'Merchant under its daily limit',
+  opt_out: ['Customer hasn’t opted out', 'Customer opted out'], hard_decline_stop: ['Not a dead end', 'Dead end'],
+  max_attempts: ['Payment tried 3 times or fewer', 'Payment already tried more than 3 times'],
+  contact_frequency: ['Under 3 messages this week', 'Already 3 messages this week'],
+  quiet_hours: ['Not between 22:00 and 08:00', 'Between 22:00 and 08:00'],
 };
 export const BLOCK = {
   opted_out: 'customer opted out', hard_decline: 'dead end', max_attempts: 'tried too many times', contact_cap: 'weekly message limit',
@@ -40,9 +42,9 @@ const WHY = {
   'final pass next business morning': 'Last try next morning',
   'one cheap attempt next morning in case funds arrived': 'In case money arrived overnight',
   'align to the next likely balance refresh (payday)': 'Next likely payday',
-  'one attempt after the following refresh, then stop': 'The payday after, then stop',
-  'auth failures are often a mistyped OTP; retry soon': 'First try, soon after',
-  'next morning, when the customer is available': 'Next morning, when they’re free',
+  'one attempt after the following refresh, then stop': 'The likely payday after that',
+  'auth failures are often a mistyped OTP; retry soon': 'First try',
+  'next morning, when the customer is available': 'Next morning',
   'final attempt on day three before giving up': 'Last try on day three',
   'no point waiting: the method cannot work, switch rails': 'No point waiting, switch method',
   'mandate needs human re-authorisation; ask in the morning': 'Ask in the morning',

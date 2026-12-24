@@ -13,7 +13,7 @@ export default function Proof({results, ...loading}) {
   const groups = results?.deciles;
   return (
     <Section id="proof" tone="ink" title="Does it know who can be persuaded?"
-      lede="Rank all 2,000 payments by how much the model thinks a nudge would help, cut them into ten groups, then compare handled and left-alone payments in each.">
+      lede="Rank all 2,000 payments by how much the model thinks a nudge would help, cut them into ten groups, then compare handled and left-alone payments in each. The model learned from 20,000 other payments made by the same simulator.">
       {!results ? <Waiting what="The results" {...loading} /> : <>
         <div className="deciles-scroll" tabIndex={0} role="region" aria-label="Predicted and measured lift by group">
           <table className="deciles">
@@ -36,7 +36,7 @@ export default function Proof({results, ...loading}) {
           <div>
             <h3 className="subtitle">The usual approach finds the wrong people</h3>
             <Text as="p">
-              A separate simulated trial of {n(results.rct.n_total)} people, where each person&rsquo;s true response to contact is known.
+              A separate simulated trial of {n(results.rct.n_total)} people, where each person&rsquo;s true response to contact is known. It was built so that likely payers and persuadable people are different groups.
               A score of 1 would rank them perfectly by how much contact helps.
             </Text>
           </div>
