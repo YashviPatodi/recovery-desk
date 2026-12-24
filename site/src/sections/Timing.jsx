@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Slider} from '@astryxdesign/core/Slider';
-import {formatTime, hourOf, parseTime, planChance, schedule, timingMultiplier} from '../engine/timing.js';
+import {formatTime, hourOf, onDate, parseTime, planChance, schedule, timingMultiplier} from '../engine/timing.js';
 import {hourLabel, pct, when, why} from '../words.js';
 import {Section} from './Shared.jsx';
 
@@ -21,17 +21,17 @@ function Lane({name, plan, failed, item, tone}) {
     <div className={`lane ${tone}`}>
       <h3>{name} <span>{pct(planChance(plan, item.effect, item.cause, failed, item.reason), 0)} brought back</span></h3>
       <div className="lane-track" aria-hidden="true">
-        {plan.map(step => {
+        {plan.map((step, i) => {
           const left = item.effect && timingMultiplier(item.cause, step.at, failed, item.reason);
           const size = 14 + 34 * Math.sqrt(left);
-          return <span key={step.at} style={{left: `${x((step.at - failed) / 3.6e6)}%`, width: size, height: size}} />;
+          return <span key={i} style={{left: `${x((step.at - failed) / 3.6e6)}%`, width: size, height: size}} />;
         })}
         {plan.length === 0 && <em>No attempts</em>}
       </div>
       {plan.length > 0 && (
         <ol className="lane-list">
-          {plan.map(step => (
-            <li key={step.at}><b>{when(step.at)}</b><span>{why(step.why).replace(/^T\+(\d) fixed$/, 'Day $1, whatever the cause')}</span>
+          {plan.map((step, i) => (
+            <li key={i}><b>{when(step.at)}</b><span>{why(step.why).replace(/^T\+(\d) fixed$/, 'Day $1, whatever the cause')}</span>
               <em>{item.effect ? `${pct(timingMultiplier(item.cause, step.at, failed, item.reason), 0)} of the effect left` : 'No effect'}</em></li>
           ))}
         </ol>
@@ -53,7 +53,7 @@ export default function Timing() {
         <div className="chips" role="group" aria-label="Why it failed">
           {CASES.map((c, i) => <button key={c.label} type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>{c.label}</button>)}
         </div>
-        <DateInput label="Failed on" width="100%" value={formatTime(failed).slice(0, 10)} onChange={d => d && setFailed(parseTime(d + formatTime(failed).slice(10)))} />
+        <DateInput label="Failed on" width="100%" value={formatTime(failed).slice(0, 10)} min="2000-01-01" max="2099-12-31" onChange={d => d && setFailed(onDate(failed, d))} />
         <Slider label="At" min={0} max={23} value={hourOf(failed)} valueDisplay="text" formatValue={h => hourLabel(h).replace('00', '30').replace(/^30:00/, '00:30')} onChange={h => setFailed(new Date(failed).setUTCHours(h))} />
       </div>
       <p className="timing-note" role="status">{item.note}</p>

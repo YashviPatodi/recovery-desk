@@ -19,13 +19,13 @@ const load = async name => {
 
 export default function App() {
   const [data, setData] = useState({});
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState({});
   const [payment, setPayment] = useState(START);
 
   const fetchData = useCallback(() => {
-    setFailed(false);
+    setFailed({});
     for (const key of ['model', 'results', 'batch']) {
-      load(`${key}.json`).then(value => setData(d => ({...d, [key]: value}))).catch(() => setFailed(true));
+      load(`${key}.json`).then(value => setData(d => ({...d, [key]: value}))).catch(() => setFailed(f => ({...f, [key]: true})));
     }
   }, []);
   useEffect(fetchData, [fetchData]);
@@ -43,7 +43,7 @@ export default function App() {
     slip?.scrollIntoView({block: 'start'});
   }, []);
 
-  const loading = {failed, onRetry: fetchData};
+  const loading = (...keys) => ({failed: keys.some(key => failed[key]), onRetry: fetchData});
   const nav = (
     <TopNav
       label="Sections" heading={<TopNavHeading heading="Recovery Desk" headingHref={base} />}
@@ -60,11 +60,11 @@ export default function App() {
   return (
     <>
       <AppShell topNav={nav} contentPadding={0} mobileNav={{breakpoint: 'lg'}} height="auto" variant="section">
-        <Desk model={data.model} payment={payment} onChange={setPayment} {...loading} />
-        <Result results={data.results} batch={data.batch} {...loading} />
+        <Desk model={data.model} payment={payment} onChange={setPayment} {...loading('model')} />
+        <Result results={data.results} batch={data.batch} {...loading('results', 'batch')} />
         <Timing />
-        <Payments batch={data.batch} onTry={tryPayment} {...loading} />
-        <Proof results={data.results} {...loading} />
+        <Payments batch={data.batch} onTry={tryPayment} {...loading('batch')} />
+        <Proof results={data.results} {...loading('results')} />
         <Limits results={data.results} />
       </AppShell>
       <Footer />

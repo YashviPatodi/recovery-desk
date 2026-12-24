@@ -9,7 +9,7 @@ import {Switch} from '@astryxdesign/core/Switch';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {classify} from '../engine/diagnose.js';
 import {CONTACT_ACTIONS, NONE, WEEKLY_CAP, decide} from '../engine/decide.js';
-import {formatTime, hourOf, parseTime} from '../engine/timing.js';
+import {formatTime, hourOf, onDate, parseTime} from '../engine/timing.js';
 import {ACTION, BLOCK, CAUSE, GATE, hourLabel, mid, pct, plural, points, rupees, rupeesExact, when, why} from '../words.js';
 import {Waiting} from './Shared.jsx';
 
@@ -72,7 +72,7 @@ function Slip({payment, reading, result}) {
         <div><dt>Pays without help</dt><dd>{pct(alone)}</dd></div>
         {acts && <>
           <div><dt>Odds moved by this</dt><dd>{points(chosen.tau)}</dd></div>
-          <div className="rule"><dt>{pct(chosen.tau)} of {rupees(amount)}</dt><dd>{rupeesExact(chosen.tau * amount)}</dd></div>
+          <div className="rule"><dt>{pct(chosen.tau)} of {Number.isInteger(amount) ? rupees(amount) : rupeesExact(amount)}</dt><dd>{rupeesExact(chosen.tau * amount)}</dd></div>
           <div><dt>{plural(chosen.attempts, contact ? 'message' : 'attempt')}</dt><dd>{rupeesExact(-chosen.send / 100)}</dd></div>
           {contact && <div><dt>Goodwill, ₹12 a message</dt><dd>{rupeesExact(-chosen.goodwill / 100)}</dd></div>}
         </>}
@@ -81,6 +81,9 @@ function Slip({payment, reading, result}) {
       {result.breakEven > 1 && <p className="slip-note">Stops paying for itself at about {rupees(result.breakEven)}.</p>}
       {contact && payment.priorContacts + chosen.attempts > WEEKLY_CAP && (
         <p className="slip-note">Priced for {chosen.attempts}, but only {WEEKLY_CAP - payment.priorContacts} can go before the weekly limit stops it.</p>
+      )}
+      {chosen.plan.some((step, i) => i && step.at === chosen.plan[i - 1].at) && (
+        <p className="slip-note">Two of these go out together, because both waited for the quiet hours to end.</p>
       )}
       {chosen.plan.length > 0 && (
         <ol className="slip-plan" aria-label="When it would act">
@@ -136,13 +139,14 @@ function Options({result}) {
 }
 
 export default function Desk({model, payment, onChange, failed, onRetry}) {
-  const [typing, setTyping] = useState(false);
+  // Several slider positions round to the same amount, so remember the one in use or arrow keys get stuck.
+  const [position, setPosition] = useState(0);
   const slip = useRef(null);
   const set = patch => onChange({...payment, ...patch});
   const reading = useMemo(() => classify(payment.reason), [payment.reason]);
   const result = useMemo(() => model && decide(model, {...payment, cause: reading.cause}), [model, payment, reading]);
   const known = MESSAGES.some(m => m.value === payment.reason);
-  const own = typing || !known;
+  const own = payment.typing || !known;
   const gates = result && (result.chosen.action === NONE ? result.bestBlocked : result.chosen);
 
   return (
@@ -155,7 +159,7 @@ export default function Desk({model, payment, onChange, failed, onRetry}) {
             and acts only when that is worth more than it costs. Price one yourself.
           </p>
           <div className="examples" role="group" aria-label="Examples">
-            {EXAMPLES.map(e => <button key={e.label} type="button" onClick={() => { setTyping(false); onChange({...START, ...e.set}); }}>{e.label}</button>)}
+            {EXAMPLES.map(e => <button key={e.label} type="button" onClick={() => onChange({...START, ...e.set})}>{e.label}</button>)}
           </div>
         </div>
 
@@ -163,13 +167,13 @@ export default function Desk({model, payment, onChange, failed, onRetry}) {
           <div className="amount">
             <NumberInput label="Amount" startIcon={<span className="rupee">₹</span>} min={1} max={MAX} value={payment.amount / 100} isWheelEnabled={false}
               formatValue={value => value.toLocaleString('en-IN')} onChange={value => value != null && set({amount: Math.round(value * 100)})} />
-            <Slider label="Amount slider" isLabelHidden min={0} max={100} value={toSlider(payment.amount)} valueDisplay="none"
-              formatValue={position => rupees(fromSlider(position) / 100)} onChange={position => set({amount: fromSlider(position)})} />
+            <Slider label="Amount slider" isLabelHidden min={0} max={100} value={fromSlider(position) === payment.amount ? position : toSlider(payment.amount)} valueDisplay="none"
+              formatValue={position => rupees(fromSlider(position) / 100)} onChange={p => { setPosition(p); set({amount: fromSlider(p)}); }} />
           </div>
           <div className="reason">
             <Selector label="What the bank said" value={own ? OWN : payment.reason}
               options={[...MESSAGES, {type: 'divider'}, {value: OWN, label: 'Type a message…'}]}
-              onChange={value => { setTyping(value === OWN); if (value !== OWN) set({reason: value}); }} />
+              onChange={value => set(value === OWN ? {typing: true} : {typing: false, reason: value})} />
             {own && <TextInput label="Bank message" value={payment.reason} onChange={value => set({reason: value})} />}
             <p className="reading">
               Read as <b>{CAUSE[reading.cause].toLowerCase()}</b>
@@ -201,7 +205,7 @@ export default function Desk({model, payment, onChange, failed, onRetry}) {
               <NumberInput label="Earlier successes" min={0} max={20} isIntegerOnly value={payment.priorSuccesses} isWheelEnabled={false} onChange={v => v != null && set({priorSuccesses: v})} />
               <NumberInput label="Messages this week" min={0} max={7} isIntegerOnly value={payment.priorContacts} isWheelEnabled={false} onChange={v => v != null && set({priorContacts: v})} />
               <DateInput label="Date it failed" width="100%" value={formatTime(payment.failedAt).slice(0, 10)}
-                onChange={date => date && set({failedAt: parseTime(date + formatTime(payment.failedAt).slice(10))})} />
+                min="2000-01-01" max="2099-12-31" onChange={date => date && set({failedAt: onDate(payment.failedAt, date)})} />
             </div>
           </details>
         </form>

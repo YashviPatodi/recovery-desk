@@ -7,6 +7,8 @@ const [QUIET_FROM, QUIET_TO] = [22, 8];
 
 export const parseTime = text => Date.parse(`${text.slice(0, 16)}:00Z`);
 export const formatTime = ms => new Date(ms).toISOString().slice(0, 16);
+/** Move a time to another date. A date outside 2000 to 2100, such as a mistyped year, leaves it unchanged. */
+export const onDate = (ms, date) => (/^20\d\d-\d\d-\d\d$/.test(date) && parseTime(date + formatTime(ms).slice(10))) || ms;
 export const hourOf = ms => new Date(ms).getUTCHours();
 const atHour = (ms, hour) => new Date(ms).setUTCHours(hour, 0, 0, 0);
 export const isQuiet = hour => hour >= QUIET_FROM || hour < QUIET_TO;
