@@ -28,6 +28,8 @@ export default function App() {
       load(`${key}.json`).then(value => setData(d => ({...d, [key]: value}))).catch(() => setFailed(f => ({...f, [key]: true})));
     }
   }, []);
+  // Fetch the phone menu's code now. Left alone, it is only fetched on the first tap, which feels broken on a slow connection.
+  useEffect(() => { import('@astryxdesign/core/MobileNav').then(m => m.MobileNav, () => {}); }, []);
   useEffect(fetchData, [fetchData]);
 
   const ready = data.model && data.results && data.batch;
