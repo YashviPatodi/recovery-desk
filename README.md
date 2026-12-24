@@ -6,6 +6,11 @@ what merely happened.
 
 Built for the Razorpay AI Buildathon, **Track 03 - AI Revenue Recovery**.
 
+**[Try it in your browser](https://yashvipatodi.github.io/recovery-desk/)**: price a
+failed payment, rerun the controlled experiment, or open any of the 2,000
+recorded payments. The site is in `site/` and runs a JavaScript port of the
+decision engine, tested against this one.
+
 ---
 
 ## The result

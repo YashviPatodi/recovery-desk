@@ -1,0 +1,28 @@
+{
+  "name": "recovery-desk-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5182 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5192 --strictPort",
+    "test": "vitest run",
+    "data": "python scripts/export_data.py && python scripts/make_parity_fixture.py",
+    "theme": "astryx theme build src/theme/deskTheme.ts"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.34",
+    "@astryxdesign/theme-neutral": "0.7.34",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@stylexjs/stylex": "^0.19.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.34",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
